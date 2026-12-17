@@ -1,6 +1,8 @@
 import { Link, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { EmptyState } from './components/ui';
+import { CollectionPointDetailPage } from './pages/CollectionPointDetailPage';
+import { CollectionPointsPage } from './pages/CollectionPointsPage';
 import { MyDeliveriesPage } from './pages/MyDeliveriesPage';
 import { PickupsPage } from './pages/PickupsPage';
 
@@ -36,24 +38,8 @@ export function App() {
         />
         <Route path="/pickups" element={<PickupsPage />} />
         <Route path="/my" element={<MyDeliveriesPage />} />
-        <Route
-          path="/collection-points"
-          element={
-            <RoutePlaceholder
-              title="Collection Points"
-              description="Donation drop-off points and bundle inventory."
-            />
-          }
-        />
-        <Route
-          path="/collection-points/:id"
-          element={
-            <RoutePlaceholder
-              title="Collection Point Detail"
-              description="Bundles and intake for this collection point."
-            />
-          }
-        />
+        <Route path="/collection-points" element={<CollectionPointsPage />} />
+        <Route path="/collection-points/:id" element={<CollectionPointDetailPage />} />
         <Route
           path="/shelters"
           element={
