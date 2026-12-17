@@ -3,8 +3,11 @@ import { Layout } from './components/Layout';
 import { EmptyState } from './components/ui';
 import { CollectionPointDetailPage } from './pages/CollectionPointDetailPage';
 import { CollectionPointsPage } from './pages/CollectionPointsPage';
+import { HomePage } from './pages/HomePage';
 import { MyDeliveriesPage } from './pages/MyDeliveriesPage';
 import { PickupsPage } from './pages/PickupsPage';
+import { ShelterDetailPage } from './pages/ShelterDetailPage';
+import { SheltersPage } from './pages/SheltersPage';
 
 function RoutePlaceholder({ title, description }: { title: string; description: string }) {
   return (
@@ -27,37 +30,13 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route
-          path="/"
-          element={
-            <RoutePlaceholder
-              title="Blanket Run Dashboard"
-              description="Role-aware home dashboard loading."
-            />
-          }
-        />
+        <Route path="/" element={<HomePage />} />
         <Route path="/pickups" element={<PickupsPage />} />
         <Route path="/my" element={<MyDeliveriesPage />} />
         <Route path="/collection-points" element={<CollectionPointsPage />} />
         <Route path="/collection-points/:id" element={<CollectionPointDetailPage />} />
-        <Route
-          path="/shelters"
-          element={
-            <RoutePlaceholder
-              title="Shelters"
-              description="Night shelters and open winter needs."
-            />
-          }
-        />
-        <Route
-          path="/shelters/:id"
-          element={
-            <RoutePlaceholder
-              title="Shelter Detail"
-              description="Shelter needs and coordinator controls."
-            />
-          }
-        />
+        <Route path="/shelters" element={<SheltersPage />} />
+        <Route path="/shelters/:id" element={<ShelterDetailPage />} />
         <Route
           path="/map"
           element={
