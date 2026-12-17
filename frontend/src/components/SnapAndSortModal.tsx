@@ -5,9 +5,14 @@ import {
   type IntakeSuggestion,
 } from '@blanket-run/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api, getErrorMessage } from '../api';
 import { useToast } from '../context/ToastContext';
+import {
+  CameraSvg,
+  CategoryIllustration,
+  DonationBoxIllustration,
+} from './illustrations/WinterIcons';
 
 interface EditableRow {
   id: number;
@@ -30,9 +35,10 @@ export function SnapAndSortButton({ collectionPointId }: { collectionPointId: st
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold px-3.5 shadow-sm"
+        className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-amber-gold hover:bg-amber-gold/90 text-midnight text-xs sm:text-sm font-extrabold px-4 shadow-sm transition-colors"
       >
-        <span aria-hidden="true">📷</span> Add by photo
+        <CameraSvg className="w-4 h-4" />
+        <span>Snap &amp; Sort Intake</span>
       </button>
       {open && (
         <SnapAndSortModal
@@ -57,6 +63,14 @@ function SnapAndSortModal({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [notes, setNotes] = useState<string | null>(null);
   const [rows, setRows] = useState<EditableRow[]>([]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const analyzeMutation = useMutation({
     mutationFn: (imageBase64: string) => api.analyzeIntake({ imageBase64 }),
@@ -137,10 +151,7 @@ function SnapAndSortModal({
   };
 
   const addBlankRow = () => {
-    setRows((prev) => [
-      ...prev,
-      { id: rowCounter++, category: 'BLANKET', qty: 10 },
-    ]);
+    setRows((prev) => [...prev, { id: rowCounter++, category: 'BLANKET', qty: 10 }]);
   };
 
   return (
@@ -148,33 +159,44 @@ function SnapAndSortModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="snap-sort-title"
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="animate-fade-in fixed inset-0 z-50 bg-midnight/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="w-full sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4">
+      <div className="animate-sheet-up w-full sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-ivory-paper border border-midnight/15 shadow-storybook-hover p-5 sm:p-6 space-y-4">
+        <div className="w-12 h-1.5 rounded-full bg-midnight/15 mx-auto sm:hidden" aria-hidden="true" />
+
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 id="snap-sort-title" className="text-lg font-bold text-slate-900">
-              📷 Snap &amp; Sort Donation Intake
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Upload a photo of a donation pile to pre-fill bundle suggestions. Nothing is saved
-              until you confirm.
-            </p>
+          <div className="flex items-start gap-3">
+            <div className="h-11 w-11 shrink-0 rounded-2xl bg-amber-gold-soft border border-amber-gold/50 flex items-center justify-center text-midnight">
+              <CameraSvg className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 id="snap-sort-title" className="font-display text-xl font-bold text-midnight">
+                Snap &amp; Sort Donation Intake
+              </h2>
+              <p className="text-xs sm:text-sm text-midnight-muted mt-0.5">
+                Upload a photo of a donation pile to pre-fill editable bundle suggestions. Nothing
+                is saved until you confirm.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 flex items-center justify-center"
+            className="min-h-[44px] min-w-[44px] rounded-xl border border-midnight/15 bg-ivory text-midnight hover:bg-frost-light flex items-center justify-center shrink-0"
             aria-label="Close modal"
           >
             ✕
           </button>
         </div>
 
-        <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center space-y-3">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <label className="min-h-[44px] inline-flex items-center rounded-xl bg-sky-700 hover:bg-sky-800 px-4 text-xs sm:text-sm font-bold text-white cursor-pointer">
-              Upload JPEG / PNG (max 4 MB)
+        <div className="rounded-2xl border-2 border-dashed border-midnight/20 bg-ivory p-5 text-center space-y-3">
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <label className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-midnight hover:bg-midnight-soft px-4 text-xs sm:text-sm font-bold text-ivory cursor-pointer transition-colors">
+              <CameraSvg className="w-4 h-4 text-amber-gold" />
+              <span>Upload JPEG / PNG (max 4 MB)</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png"
@@ -186,23 +208,24 @@ function SnapAndSortModal({
               type="button"
               disabled={analyzeMutation.isPending}
               onClick={handleSamplePhoto}
-              className="min-h-[44px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-3.5 text-xs sm:text-sm font-semibold text-slate-700"
+              className="min-h-[44px] rounded-xl border border-midnight/20 bg-ivory-paper hover:bg-frost-light px-4 text-xs sm:text-sm font-semibold text-midnight transition-colors"
             >
-              Use sample donation photo
+              Try sample donation pile
             </button>
           </div>
 
           {previewUrl && (
             <div className="pt-2 flex justify-center">
               {previewUrl === SAMPLE_DEMO_PNG ? (
-                <div className="rounded-xl bg-sky-100 border border-sky-200 px-4 py-3 text-xs font-medium text-sky-900">
-                  📦 Sample winter donation pile photo loaded
+                <div className="rounded-2xl bg-frost-light border border-frost-deep px-4 py-3 text-xs font-semibold text-midnight flex items-center gap-2.5">
+                  <DonationBoxIllustration className="w-8 h-8" />
+                  <span>Sample winter donation pile image loaded for classification</span>
                 </div>
               ) : (
                 <img
                   src={previewUrl}
                   alt="Donation pile preview"
-                  className="max-h-44 rounded-xl border border-slate-200 object-contain"
+                  className="max-h-48 rounded-2xl border border-midnight/15 object-contain shadow-sm"
                 />
               )}
             </div>
@@ -210,44 +233,45 @@ function SnapAndSortModal({
         </div>
 
         {analyzeMutation.isPending && (
-          <div className="rounded-xl bg-sky-50 border border-sky-200 p-4 text-center text-sm font-medium text-sky-900 animate-pulse">
-            Analyzing donation pile categories and item counts…
+          <div className="rounded-2xl bg-frost-light border border-frost-deep p-4 text-center text-sm font-semibold text-midnight animate-pulse">
+            Sorting donation pile categories and estimating quantities…
           </div>
         )}
 
         {notes && (
-          <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-950">
-            <strong>AI Classifier Note:</strong> {notes}
+          <div className="rounded-2xl bg-amber-gold-soft border border-amber-gold/50 px-4 py-3 text-xs text-midnight">
+            <strong>Intake Classifier Note:</strong> {notes}
           </div>
         )}
 
         {rows.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="font-display text-base font-bold text-midnight">
                 Review &amp; Edit Suggested Bundles ({rows.length})
               </h3>
               <button
                 type="button"
                 onClick={addBlankRow}
-                className="text-xs font-semibold text-sky-700 hover:underline"
+                className="min-h-[36px] px-2.5 rounded-lg text-xs font-bold text-pine hover:bg-pine-soft"
               >
                 + Add row
               </button>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {rows.map((row) => (
                 <div
                   key={row.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2"
+                  className="rounded-2xl border border-midnight/12 bg-ivory p-3 flex flex-wrap sm:flex-nowrap items-center gap-2.5"
                 >
+                  <CategoryIllustration category={row.category} className="w-8 h-8 shrink-0" />
                   <select
                     value={row.category}
                     onChange={(e) =>
                       updateRow(row.id, { category: e.target.value as Category })
                     }
-                    className="flex-1 min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                    className="flex-1 min-h-[44px] rounded-xl border border-midnight/20 bg-ivory-paper px-3 text-sm font-medium text-midnight"
                   >
                     {CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -262,11 +286,11 @@ function SnapAndSortModal({
                     max={200}
                     value={row.qty}
                     onChange={(e) => updateRow(row.id, { qty: Number(e.target.value) })}
-                    className="w-24 min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                    className="w-24 min-h-[44px] rounded-xl border border-midnight/20 bg-ivory-paper px-3 text-sm font-bold text-midnight"
                   />
 
                   {row.confidence !== undefined && (
-                    <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[11px] font-semibold text-emerald-800">
+                    <span className="rounded-lg bg-pine-soft border border-pine/25 px-2.5 py-1 text-[11px] font-bold text-pine-dark">
                       {Math.round(row.confidence * 100)}%
                     </span>
                   )}
@@ -274,7 +298,7 @@ function SnapAndSortModal({
                   <button
                     type="button"
                     onClick={() => removeRow(row.id)}
-                    className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-200 bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-700 text-xs font-bold"
+                    className="min-h-[44px] min-w-[44px] rounded-xl border border-midnight/15 bg-ivory-paper hover:bg-cranberry-soft text-midnight-muted hover:text-cranberry-dark text-xs font-bold transition-colors"
                     aria-label="Remove row"
                   >
                     ✕
@@ -283,11 +307,11 @@ function SnapAndSortModal({
               ))}
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700"
+                className="min-h-[44px] rounded-xl border border-midnight/20 bg-ivory px-4 text-sm font-semibold text-midnight hover:bg-frost-light"
               >
                 Cancel
               </button>
@@ -295,7 +319,7 @@ function SnapAndSortModal({
                 type="button"
                 disabled={createAllMutation.isPending || rows.length === 0}
                 onClick={() => createAllMutation.mutate()}
-                className="min-h-[44px] rounded-xl bg-sky-700 hover:bg-sky-800 disabled:bg-slate-300 px-5 text-sm font-bold text-white"
+                className="min-h-[44px] rounded-xl bg-pine hover:bg-pine-dark disabled:bg-midnight/25 px-5 text-sm font-bold text-ivory shadow-sm transition-colors"
               >
                 {createAllMutation.isPending
                   ? 'Creating bundles…'

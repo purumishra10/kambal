@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api, getErrorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { CategoryIllustration, CheckRibbonSvg } from './illustrations/WinterIcons';
 import { CategoryBadge, formatRelativeAge } from './ui';
 
 function ConfirmDeliveryRow({
@@ -38,19 +39,24 @@ function ConfirmDeliveryRow({
   });
 
   return (
-    <div className="rounded-2xl bg-amber-50/70 border border-amber-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <CategoryBadge category={bundle.category} />
-          <span className="text-xs font-semibold text-amber-900">Awaiting Confirmation</span>
+    <div className="rounded-2xl bg-amber-gold-soft/75 border border-amber-gold/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex items-start gap-3">
+        <div className="h-11 w-11 shrink-0 rounded-xl bg-ivory-paper border border-amber-gold/40 flex items-center justify-center">
+          <CategoryIllustration category={bundle.category} className="w-8 h-8" />
         </div>
-        <p className="text-sm font-bold text-slate-900 capitalize">
-          {formatCategoryQty(bundle.category, bundle.qty)}
-        </p>
-        <p className="text-xs text-slate-600">
-          Delivered by <strong>{bundle.claimedByName || 'Volunteer'}</strong>{' '}
-          {bundle.deliveredAt ? formatRelativeAge(bundle.deliveredAt) : ''}
-        </p>
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <CategoryBadge category={bundle.category} />
+            <span className="text-xs font-bold text-midnight">Awaiting Confirmation</span>
+          </div>
+          <p className="font-display text-base font-bold text-midnight capitalize">
+            {formatCategoryQty(bundle.category, bundle.qty)}
+          </p>
+          <p className="text-xs text-midnight-muted">
+            Delivered by <strong className="text-midnight">{bundle.claimedByName || 'Volunteer'}</strong>{' '}
+            {bundle.deliveredAt ? formatRelativeAge(bundle.deliveredAt) : ''}
+          </p>
+        </div>
       </div>
 
       {canManage ? (
@@ -73,19 +79,19 @@ function ConfirmDeliveryRow({
               required
               value={receivedQty}
               onChange={(e) => setReceivedQty(Number(e.target.value))}
-              className="w-20 min-h-[44px] rounded-xl border border-slate-300 bg-white px-2.5 text-sm font-semibold text-slate-900"
+              className="w-20 min-h-[44px] rounded-xl border border-midnight/20 bg-ivory-paper px-2.5 text-sm font-bold text-midnight"
             />
           </div>
           <button
             type="submit"
             disabled={confirmMutation.isPending}
-            className="min-h-[44px] rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold px-4"
+            className="min-h-[44px] rounded-xl bg-pine hover:bg-pine-dark disabled:bg-midnight/25 text-ivory text-xs sm:text-sm font-bold px-4 shadow-sm transition-colors"
           >
             {confirmMutation.isPending ? 'Confirming…' : 'Confirm Receipt'}
           </button>
         </form>
       ) : (
-        <span className="text-xs text-slate-500">Pending coordinator sign-off</span>
+        <span className="text-xs font-medium text-midnight-muted">Pending coordinator sign-off</span>
       )}
     </div>
   );
@@ -119,13 +125,13 @@ export function ShelterReceiptsSection({
   }
 
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       {awaiting.length > 0 && (
         <div className="space-y-2.5">
-          <h2 className="text-base font-bold text-slate-900">
-            Awaiting Confirmation ({awaiting.length})
+          <h2 className="font-display text-lg font-bold text-midnight">
+            Awaiting Receipt Confirmation ({awaiting.length})
           </h2>
-          <div className="grid gap-2.5">
+          <div className="grid gap-3">
             {awaiting.map((bundle) => (
               <ConfirmDeliveryRow
                 key={bundle.bundleId}
@@ -138,35 +144,36 @@ export function ShelterReceiptsSection({
       )}
 
       {confirmed.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-bold text-slate-700">
+        <div className="space-y-2.5">
+          <h3 className="font-display text-base font-bold text-midnight">
             Verified Receipts ({confirmed.length})
           </h3>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {confirmed.slice(0, 6).map((b) => {
               const hasDiff = b.receivedQty !== b.qty;
               return (
                 <div
                   key={b.bundleId}
-                  className="rounded-xl bg-white border border-slate-200 p-3 flex items-center justify-between gap-2 text-xs"
+                  className="rounded-2xl bg-ivory-paper border border-midnight/12 p-3.5 flex items-center justify-between gap-2 text-xs shadow-sm"
                 >
                   <div>
-                    <p className="font-bold text-slate-900 capitalize">
+                    <p className="font-bold text-midnight capitalize">
                       {formatCategoryQty(b.category, b.receivedQty ?? b.qty)}
                     </p>
-                    <p className="text-slate-500">
+                    <p className="text-midnight-muted">
                       From {b.claimedByName || 'Volunteer'}
                       {hasDiff ? ` (logged ${b.qty})` : ''}
                     </p>
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 font-semibold border ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold border ${
                       hasDiff
-                        ? 'bg-amber-50 border-amber-200 text-amber-800'
-                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        ? 'bg-amber-gold-soft border-amber-gold/50 text-midnight'
+                        : 'bg-pine-soft border-pine/25 text-pine-dark'
                     }`}
                   >
-                    {hasDiff ? 'Adjusted' : '✓ Verified'}
+                    {!hasDiff && <CheckRibbonSvg className="w-3.5 h-3.5" />}
+                    {hasDiff ? 'Adjusted' : 'Verified'}
                   </span>
                 </div>
               );

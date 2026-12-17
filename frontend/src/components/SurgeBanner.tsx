@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { api, getErrorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { SnowfallOverlay } from './illustrations/MotionPrimitives';
+import { SnowflakeIcon } from './illustrations/WinterIcons';
 import { UrgencyChip } from './ui';
 
 export function SurgeBanner({ surgeList }: { surgeList: SurgeInfo[] }) {
@@ -16,23 +18,28 @@ export function SurgeBanner({ surgeList }: { surgeList: SurgeInfo[] }) {
 
   if (coldShelters.length > 0) {
     const primary = coldShelters[0]!;
+    const temp = Math.round(primary.overrideMinC ?? primary.forecastMinC);
     const moreCount = coldShelters.length - 1;
 
     return (
-      <div className="bg-sky-950 text-sky-50 border-t border-sky-800 px-3 sm:px-6 py-2">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center rounded-md bg-amber-400 text-slate-950 px-2 py-0.5 text-[11px] font-extrabold uppercase">
-              ❄ Surge Mode
+      <div className="relative overflow-hidden bg-midnight-deep text-ivory border-t border-frost/20 px-3 sm:px-6 py-2.5">
+        <SnowfallOverlay dense />
+        <div className="relative max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-gold text-midnight px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide">
+              <SnowflakeIcon className="w-3.5 h-3.5" />
+              Cold-Night Surge
             </span>
-            <span className="font-semibold">
-              Cold night tonight near {primary.name} ({Math.round(primary.forecastMinC)}C)
-              {moreCount > 0 ? ` + ${moreCount} more` : ''} — shelter needs escalated to HIGH
+            <span className="font-medium text-frost-light">
+              Forecast <strong className="text-amber-gold">{temp}°C</strong> near{' '}
+              <strong className="text-ivory">{primary.name}</strong>
+              {moreCount > 0 ? ` and ${moreCount} more ${moreCount === 1 ? 'shelter' : 'shelters'}` : ''} —
+              open needs escalated to HIGH urgency.
             </span>
           </div>
           <Link
             to={`/shelters/${primary.locationId}`}
-            className="underline font-semibold text-amber-300 hover:text-amber-200"
+            className="min-h-[36px] inline-flex items-center rounded-xl bg-amber-gold hover:bg-amber-gold/90 text-midnight font-bold text-xs px-3.5 transition-colors shadow-sm"
           >
             View urgent needs →
           </Link>
@@ -42,15 +49,17 @@ export function SurgeBanner({ surgeList }: { surgeList: SurgeInfo[] }) {
   }
 
   const primaryWatch = watchShelters[0]!;
+  const watchTemp = Math.round(primaryWatch.overrideMinC ?? primaryWatch.forecastMinC);
   return (
-    <div className="bg-amber-100 text-amber-950 border-t border-amber-200 px-3 sm:px-6 py-1.5">
+    <div className="bg-frost text-midnight border-t border-frost-deep px-3 sm:px-6 py-2">
       <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-medium">
-          Cold-Night Watch near {primaryWatch.name} ({Math.round(primaryWatch.forecastMinC)}C) —
-          open needs boosted by one urgency tier.
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          <SnowflakeIcon className="w-3.5 h-3.5 text-midnight-soft" />
+          Cold-Night Watch near <strong>{primaryWatch.name}</strong> ({watchTemp}°C) — shelter needs
+          boosted by one urgency tier.
         </span>
-        <Link to="/shelters" className="underline font-semibold">
-          Shelters →
+        <Link to="/shelters" className="font-bold text-midnight underline hover:text-pine">
+          View shelters →
         </Link>
       </div>
     </div>
@@ -70,43 +79,46 @@ export function PickupSurgeNeedsStrip({ surgeList }: { surgeList: SurgeInfo[] })
   if (coldShelters.length === 0) return null;
 
   const coldIds = new Set(coldShelters.map((s) => s.locationId));
-  const shelterNameById = new Map(coldShelters.map((s) => [s.locationId, s]));
+  const shelterById = new Map(coldShelters.map((s) => [s.locationId, s]));
   const urgentNeeds = (openRequestsQuery.data ?? []).filter(
     (r) => coldIds.has(r.shelterId) && r.qtyOpen > 0,
   );
 
   const lead = coldShelters[0]!;
+  const leadTemp = Math.round(lead.overrideMinC ?? lead.forecastMinC);
 
   return (
-    <section className="rounded-2xl bg-gradient-to-r from-sky-950 to-slate-900 text-white p-4 space-y-3 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="relative overflow-hidden rounded-3xl bg-midnight text-ivory border border-frost/20 p-5 space-y-3.5 shadow-storybook">
+      <SnowfallOverlay />
+      <div className="relative flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-wider text-amber-300 font-bold">
-            ❄ Cold-Night Surge Priority
+          <p className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider text-amber-gold font-bold">
+            <SnowflakeIcon className="w-3.5 h-3.5" />
+            Cold-Night Surge Priority · {leadTemp}°C Tonight
           </p>
-          <h2 className="text-base sm:text-lg font-bold">
-            Cold night tonight near {lead.name} ({Math.round(lead.forecastMinC)}C)
+          <h2 className="font-display text-lg sm:text-xl font-bold text-ivory mt-0.5">
+            Urgent winter warmth needed near {lead.name}
           </h2>
         </div>
         <Link
           to={`/shelters/${lead.locationId}`}
-          className="min-h-[38px] inline-flex items-center rounded-xl bg-white/10 hover:bg-white/20 px-3 text-xs font-semibold"
+          className="min-h-[44px] inline-flex items-center rounded-xl bg-amber-gold hover:bg-amber-gold/90 text-midnight px-4 text-xs sm:text-sm font-bold transition-colors"
         >
-          View Shelter →
+          Inspect Urgent Shelter →
         </Link>
       </div>
 
       {urgentNeeds.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="relative flex flex-wrap gap-2">
           {urgentNeeds.slice(0, 4).map((req) => {
-            const sh = shelterNameById.get(req.shelterId);
+            const sh = shelterById.get(req.shelterId);
             return (
               <div
                 key={req.requestId}
-                className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs flex items-center gap-2"
+                className="rounded-xl bg-midnight-soft/90 border border-frost/20 px-3 py-2 text-xs flex items-center gap-2"
               >
-                <span className="font-semibold">
-                  {sh?.name}: {req.qtyOpen} {CATEGORY_LABELS[req.category].toLowerCase()} needed
+                <span className="font-semibold text-ivory">
+                  {sh?.name}: {req.qtyOpen} {CATEGORY_LABELS[req.category].toLowerCase()} open
                 </span>
                 <UrgencyChip
                   urgency={req.effectiveUrgency ?? 'HIGH'}
@@ -129,9 +141,10 @@ export function AdminSurgeQuickToggle({ surgeList }: { surgeList: SurgeInfo[] })
   const overrideMutation = useMutation({
     mutationFn: (vars: { locationId: string; minC: number | null }) => api.overrideSurge(vars),
     onSuccess: (info) => {
+      const displayTemp = Math.round(info.overrideMinC ?? info.forecastMinC);
       showToast(
         info.source === 'override'
-          ? `Surge override active: ${info.name} at ${info.forecastMinC}°C (${info.level})`
+          ? `Cold-Night Surge active: ${info.name} at ${displayTemp}°C (${info.level})`
           : `Cleared surge override for ${info.name}`,
         'info',
       );
@@ -161,11 +174,14 @@ export function AdminSurgeQuickToggle({ surgeList }: { surgeList: SurgeInfo[] })
           minC: isOverriddenCold ? null : 4,
         })
       }
-      className="min-h-[38px] rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 px-3 text-xs font-bold disabled:opacity-50"
+      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-amber-gold hover:bg-amber-gold/90 text-midnight px-3.5 text-xs font-bold disabled:opacity-50 transition-colors"
     >
-      {isOverriddenCold
-        ? `Clear 4°C Surge (${target.name})`
-        : `❄ Force 4°C Surge (${target.name})`}
+      <SnowflakeIcon className="w-3.5 h-3.5" />
+      <span>
+        {isOverriddenCold
+          ? `Clear 4°C Surge (${target.name})`
+          : `Trigger 4°C Surge (${target.name})`}
+      </span>
     </button>
   );
 }

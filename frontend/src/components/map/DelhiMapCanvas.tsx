@@ -1,0 +1,233 @@
+import {
+  CATEGORY_LABELS,
+  type InventorySummaryItem,
+  type Location,
+  type ShelterRequest,
+  type SurgeInfo,
+} from '@blanket-run/shared';
+import { useEffect, useMemo } from 'react';
+import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import { Link } from 'react-router-dom';
+import { createCollectionPointIcon, createShelterIcon } from './MapMarkers';
+
+const DELHI_CENTER: [number, number] = [28.605, 77.214];
+
+function MapViewportController({
+  selectedLocation,
+}: {
+  selectedLocation: Location | null;
+}) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (selectedLocation) {
+      map.flyTo([selectedLocation.lat, selectedLocation.lng], 13, {
+        duration: 0.65,
+      });
+    }
+  }, [selectedLocation, map]);
+
+  return null;
+}
+
+export function DelhiMapCanvas({
+  locations,
+  summaryByCp,
+  requestsByShelter,
+  surgeByShelter,
+  selectedLocationId,
+  onSelectLocation,
+  heightClass = 'h-[420px]',
+  interactive = true,
+}: {
+  locations: Location[];
+  summaryByCp: Map<string, InventorySummaryItem>;
+  requestsByShelter: Map<string, ShelterRequest[]>;
+  surgeByShelter: Map<string, SurgeInfo>;
+  selectedLocationId?: string | null;
+  onSelectLocation?: (locationId: string) => void;
+  heightClass?: string;
+  interactive?: boolean;
+}) {
+  const selectedLocation = useMemo(
+    () => locations.find((l) => l.locationId === selectedLocationId) ?? null,
+    [locations, selectedLocationId],
+  );
+
+  return (
+    <div
+      className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-midnight/15 shadow-storybook z-0`}
+    >
+      <MapContainer
+        center={DELHI_CENTER}
+        zoom={11}
+        scrollWheelZoom={interactive}
+        className="w-full h-full z-0"
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <MapViewportController selectedLocation={selectedLocation} />
+
+        {locations.map((loc) => {
+          const isSelected = loc.locationId === selectedLocationId;
+
+          if (loc.type === 'COLLECTION_POINT') {
+            const summary = summaryByCp.get(loc.locationId);
+            const icon = createCollectionPointIcon(isSelected);
+
+            return (
+              <Marker
+                key={loc.locationId}
+                position={[loc.lat, loc.lng]}
+                icon={icon}
+                eventHandlers={{
+                  click: () => onSelectLocation?.(loc.locationId),
+                }}
+              >
+                <Popup maxWidth={260}>
+                  <div className="p-3.5 space-y-2 min-w-[210px]">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="inline-block rounded-full bg-pine-soft text-pine-dark text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 mb-1">
+                          Collection Point
+                        </span>
+                        <h3 className="font-display text-sm font-bold text-midnight leading-tight">
+                          {loc.name}
+                        </h3>
+                        <p className="text-[11px] text-midnight-muted">{loc.area}</p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-ivory border border-midnight/10 p-2 text-xs text-midnight">
+                      {summary && summary.totalAvailableBundles > 0 ? (
+                        <div className="space-y-1">
+                          <p className="font-bold text-pine-dark">
+                            {summary.totalAvailableQty} items in {summary.totalAvailableBundles}{' '}
+                            {summary.totalAvailableBundles === 1 ? 'bundle' : 'bundles'}
+                          </p>
+                          <div className="flex flex-wrap gap-1">
+                            {Object.entries(summary.byCategory)
+                              .filter(([, s]) => s.qty > 0)
+                              .map(([cat, s]) => (
+                                <span
+                                  key={cat}
+                                  className="rounded-md bg-ivory-paper border border-midnight/10 px-1.5 py-0.5 text-[10px] font-semibold"
+                                >
+                                  {CATEGORY_LABELS[cat as keyof typeof CATEGORY_LABELS]}: {s.qty}
+                                </span>
+                              ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-midnight-muted italic">No unclaimed bundles right now</p>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-midnight-muted">Hours: {loc.openHours}</p>
+
+                    <Link
+                      to={`/collection-points/${loc.locationId}`}
+                      className="min-h-[38px] w-full inline-flex items-center justify-center rounded-xl bg-pine hover:bg-pine-dark text-ivory text-xs font-bold px-3 transition-colors"
+                      style={{ color: '#FFF8ED' }}
+                    >
+                      View Hub &amp; Bundles →
+                    </Link>
+                  </div>
+                </Popup>
+              </Marker>
+            );
+          }
+
+          const openNeeds = requestsByShelter.get(loc.locationId) ?? [];
+          const surge = surgeByShelter.get(loc.locationId);
+          const isColdNight = surge?.level === 'COLD_NIGHT';
+          const isHighUrgency = openNeeds.some(
+            (r) => (r.effectiveUrgency ?? r.urgency) === 'HIGH' && r.qtyOpen > 0,
+          );
+          const totalOpenQty = openNeeds.reduce((sum, r) => sum + Math.max(0, r.qtyOpen), 0);
+          const icon = createShelterIcon({
+            isHighUrgency,
+            isColdNight,
+            selected: isSelected,
+          });
+
+          return (
+            <Marker
+              key={loc.locationId}
+              position={[loc.lat, loc.lng]}
+              icon={icon}
+              eventHandlers={{
+                click: () => onSelectLocation?.(loc.locationId),
+              }}
+            >
+              <Popup maxWidth={270}>
+                <div className="p-3.5 space-y-2 min-w-[220px]">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1 mb-1">
+                      <span
+                        className={`inline-block rounded-full text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 ${
+                          isHighUrgency || isColdNight
+                            ? 'bg-cranberry-soft text-cranberry-dark'
+                            : 'bg-amber-gold-soft text-midnight'
+                        }`}
+                      >
+                        {isColdNight
+                          ? `Cold Night · ${Math.round(surge!.overrideMinC ?? surge!.forecastMinC)}°C`
+                          : isHighUrgency
+                            ? 'Urgent Shelter'
+                            : 'Night Shelter'}
+                      </span>
+                    </div>
+                    <h3 className="font-display text-sm font-bold text-midnight leading-tight">
+                      {loc.name}
+                    </h3>
+                    <p className="text-[11px] text-midnight-muted">{loc.area}</p>
+                  </div>
+
+                  <div className="rounded-xl bg-ivory border border-midnight/10 p-2 text-xs text-midnight space-y-1">
+                    {openNeeds.length === 0 ? (
+                      <p className="font-semibold text-pine-dark">All posted needs covered</p>
+                    ) : (
+                      <>
+                        <p className="font-bold text-midnight">
+                          {totalOpenQty} items still needed ({openNeeds.length}{' '}
+                          {openNeeds.length === 1 ? 'request' : 'requests'})
+                        </p>
+                        <ul className="space-y-0.5">
+                          {openNeeds.slice(0, 3).map((r) => (
+                            <li key={r.requestId} className="flex justify-between gap-2 text-[11px]">
+                              <span>{CATEGORY_LABELS[r.category]}</span>
+                              <strong
+                                className={
+                                  (r.effectiveUrgency ?? r.urgency) === 'HIGH'
+                                    ? 'text-cranberry-dark'
+                                    : 'text-midnight'
+                                }
+                              >
+                                {Math.max(0, r.qtyOpen)} open · {r.effectiveUrgency ?? r.urgency}
+                              </strong>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+
+                  <Link
+                    to={`/shelters/${loc.locationId}`}
+                    className="min-h-[38px] w-full inline-flex items-center justify-center rounded-xl bg-midnight hover:bg-midnight-soft text-ivory text-xs font-bold px-3 transition-colors"
+                    style={{ color: '#FFF8ED' }}
+                  >
+                    Open Shelter Details →
+                  </Link>
+                </div>
+              </Popup>
+            </Marker>
+          );
+        })}
+      </MapContainer>
+    </div>
+  );
+}

@@ -9,9 +9,15 @@ import {
   type Urgency,
 } from '@blanket-run/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, getErrorMessage } from '../api';
+import {
+  CategoryIllustration,
+  ClockSvg,
+  MapPinSvg,
+  ShelterHouseIllustration,
+} from '../components/illustrations/WinterIcons';
 import { RequestProgressBar } from '../components/RequestProgressBar';
 import {
   CategoryBadge,
@@ -66,21 +72,26 @@ function EditableRequestCard({
   });
 
   return (
-    <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
+    <div className="rounded-3xl bg-ivory-paper border border-midnight/12 shadow-storybook p-5 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <CategoryBadge category={req.category} />
-          <span
-            className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-              req.status === 'OPEN'
-                ? 'bg-emerald-50 text-emerald-800'
-                : req.status === 'FULFILLED'
-                  ? 'bg-sky-50 text-sky-800'
-                  : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            {req.status}
-          </span>
+        <div className="flex items-center gap-2.5">
+          <div className="h-10 w-10 rounded-xl bg-frost-light border border-frost-deep flex items-center justify-center">
+            <CategoryIllustration category={req.category} className="w-7 h-7" />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <CategoryBadge category={req.category} />
+            <span
+              className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
+                req.status === 'OPEN'
+                  ? 'bg-pine-soft text-pine-dark border-pine/25'
+                  : req.status === 'FULFILLED'
+                    ? 'bg-frost-light text-midnight border-frost-deep'
+                    : 'bg-cranberry-soft text-cranberry-dark border-cranberry/30'
+              }`}
+            >
+              {req.status}
+            </span>
+          </div>
         </div>
 
         <UrgencyChip
@@ -89,12 +100,12 @@ function EditableRequestCard({
         />
       </div>
 
-      {req.note && <p className="text-xs text-slate-600">“{req.note}”</p>}
+      {req.note && <p className="text-xs text-midnight-muted italic">“{req.note}”</p>}
 
       <RequestProgressBar req={req} />
 
       {canManage && req.status !== 'CANCELLED' && (
-        <div className="pt-2 border-t border-slate-100">
+        <div className="pt-3 border-t border-midnight/10">
           {!editing ? (
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -104,7 +115,7 @@ function EditableRequestCard({
                   setUrgency(req.urgency);
                   setEditing(true);
                 }}
-                className="min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3.5 text-xs font-semibold text-slate-800"
+                className="min-h-[44px] rounded-xl border border-midnight/20 bg-ivory hover:bg-frost-light px-4 text-xs font-bold text-midnight transition-colors"
               >
                 Edit quantity / urgency
               </button>
@@ -113,7 +124,7 @@ function EditableRequestCard({
                   type="button"
                   disabled={patchMutation.isPending}
                   onClick={() => patchMutation.mutate({ status: 'CANCELLED' })}
-                  className="min-h-[44px] rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3.5 text-xs font-semibold text-rose-800 disabled:opacity-50"
+                  className="min-h-[44px] rounded-xl border border-cranberry/35 bg-cranberry-soft hover:bg-cranberry/15 px-4 text-xs font-bold text-cranberry-dark disabled:opacity-50 transition-colors"
                 >
                   Cancel need
                 </button>
@@ -125,10 +136,10 @@ function EditableRequestCard({
                 e.preventDefault();
                 patchMutation.mutate({ qtyRequested, urgency });
               }}
-              className="grid sm:grid-cols-3 gap-2.5 items-end bg-slate-50 p-3 rounded-xl border border-slate-200"
+              className="grid sm:grid-cols-3 gap-3 items-end bg-ivory p-4 rounded-2xl border border-midnight/12"
             >
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                <label className="block text-[11px] font-bold text-midnight mb-1">
                   Target Qty (min {req.qtyDelivered})
                 </label>
                 <input
@@ -138,18 +149,16 @@ function EditableRequestCard({
                   required
                   value={qtyRequested}
                   onChange={(e) => setQtyRequested(Number(e.target.value))}
-                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                  className="w-full min-h-[44px] rounded-xl border border-midnight/20 bg-ivory-paper px-3 text-sm font-bold text-midnight"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Urgency
-                </label>
+                <label className="block text-[11px] font-bold text-midnight mb-1">Urgency</label>
                 <select
                   value={urgency}
                   onChange={(e) => setUrgency(e.target.value as Urgency)}
-                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                  className="w-full min-h-[44px] rounded-xl border border-midnight/20 bg-ivory-paper px-3 text-sm font-medium text-midnight"
                 >
                   {URGENCIES.map((u) => (
                     <option key={u} value={u}>
@@ -163,14 +172,14 @@ function EditableRequestCard({
                 <button
                   type="submit"
                   disabled={patchMutation.isPending}
-                  className="flex-1 min-h-[44px] rounded-xl bg-sky-700 hover:bg-sky-800 disabled:bg-slate-300 text-white text-xs font-bold px-3"
+                  className="flex-1 min-h-[44px] rounded-xl bg-pine hover:bg-pine-dark disabled:bg-midnight/25 text-ivory text-xs font-bold px-3 transition-colors"
                 >
-                  {patchMutation.isPending ? 'Saving…' : 'Save'}
+                  {patchMutation.isPending ? 'Saving…' : 'Save changes'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700"
+                  className="min-h-[44px] rounded-xl border border-midnight/20 bg-ivory-paper px-3 text-xs font-semibold text-midnight"
                 >
                   Cancel
                 </button>
@@ -260,39 +269,53 @@ export function ShelterDetailPage({
       <div>
         <Link
           to="/shelters"
-          className="inline-flex items-center text-xs font-semibold text-sky-700 hover:underline mb-2"
+          className="inline-flex items-center min-h-[36px] text-xs font-bold text-pine hover:underline mb-2"
         >
           ← All Shelters
         </Link>
-        <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 space-y-2">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">{shelter.name}</h1>
-              <p className="text-sm text-slate-600">{shelter.area}</p>
+
+        <div className="rounded-3xl bg-ivory-paper border border-midnight/12 shadow-storybook p-5 sm:p-6 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3.5">
+              <div className="h-14 w-14 shrink-0 rounded-2xl bg-amber-gold-soft border border-amber-gold/40 flex items-center justify-center">
+                <ShelterHouseIllustration className="w-10 h-10" />
+              </div>
+              <div>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-midnight">
+                  {shelter.name}
+                </h1>
+                <p className="text-sm text-midnight-muted flex items-center gap-1 mt-0.5">
+                  <MapPinSvg className="w-4 h-4 text-cranberry shrink-0" />
+                  <span>{shelter.area}</span>
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <SurgeBadge
                 level={surge?.level ?? requests[0]?.surgeLevel}
                 minC={surge?.overrideMinC ?? surge?.forecastMinC}
               />
-              <span className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-frost-light border border-frost-deep px-3 py-1.5 text-xs font-semibold text-midnight">
+                <ClockSvg className="w-3.5 h-3.5 text-pine" />
                 Open {shelter.openHours}
               </span>
             </div>
           </div>
-          <p className="text-xs text-slate-500">
-            Coordinator: {shelter.contactName} · {shelter.contactPhone}
+
+          <p className="text-xs text-midnight-muted">
+            Coordinator: <strong className="text-midnight">{shelter.contactName}</strong> ·{' '}
+            {shelter.contactPhone}
           </p>
         </div>
       </div>
 
       {canManage ? (
-        <section className="rounded-2xl bg-white border border-amber-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <section className="rounded-3xl bg-ivory-paper border-2 border-amber-gold/60 shadow-storybook p-5 sm:p-6 space-y-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Post Shelter Need</h2>
-            <p className="text-xs text-slate-500">
-              Volunteers matching this category will see your shelter ranked by urgency and
-              distance.
+            <h2 className="font-display text-xl font-bold text-midnight">Post Shelter Need</h2>
+            <p className="text-xs sm:text-sm text-midnight-muted mt-0.5">
+              Volunteers claiming matching bundles will see your shelter ranked by urgency, open
+              need, and distance.
             </p>
           </div>
 
@@ -304,17 +327,14 @@ export function ShelterDetailPage({
             className="grid sm:grid-cols-5 gap-3 items-end"
           >
             <div>
-              <label
-                htmlFor="req-category"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
+              <label htmlFor="req-category" className="block text-xs font-bold text-midnight mb-1">
                 Category
               </label>
               <select
                 id="req-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as Category)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm"
+                className="w-full min-h-[44px] rounded-xl border border-midnight/20 bg-ivory px-3 text-sm font-medium text-midnight"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -325,7 +345,7 @@ export function ShelterDetailPage({
             </div>
 
             <div>
-              <label htmlFor="req-qty" className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="req-qty" className="block text-xs font-bold text-midnight mb-1">
                 Qty Needed (1–500)
               </label>
               <input
@@ -336,22 +356,19 @@ export function ShelterDetailPage({
                 required
                 value={qtyRequested}
                 onChange={(e) => setQtyRequested(Number(e.target.value))}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm"
+                className="w-full min-h-[44px] rounded-xl border border-midnight/20 bg-ivory px-3 text-sm font-bold text-midnight"
               />
             </div>
 
             <div>
-              <label
-                htmlFor="req-urgency"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
+              <label htmlFor="req-urgency" className="block text-xs font-bold text-midnight mb-1">
                 Urgency
               </label>
               <select
                 id="req-urgency"
                 value={urgency}
                 onChange={(e) => setUrgency(e.target.value as Urgency)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm"
+                className="w-full min-h-[44px] rounded-xl border border-midnight/20 bg-ivory px-3 text-sm font-medium text-midnight"
               >
                 {URGENCIES.map((u) => (
                   <option key={u} value={u}>
@@ -362,7 +379,7 @@ export function ShelterDetailPage({
             </div>
 
             <div>
-              <label htmlFor="req-note" className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="req-note" className="block text-xs font-bold text-midnight mb-1">
                 Note (optional)
               </label>
               <input
@@ -372,30 +389,30 @@ export function ShelterDetailPage({
                 placeholder="e.g. Urgent tonight"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm"
+                className="w-full min-h-[44px] rounded-xl border border-midnight/20 bg-ivory px-3 text-sm text-midnight"
               />
             </div>
 
             <button
               type="submit"
               disabled={createMutation.isPending}
-              className="min-h-[44px] rounded-xl bg-sky-700 hover:bg-sky-800 disabled:bg-slate-300 text-white text-sm font-bold px-4"
+              className="min-h-[44px] rounded-xl bg-pine hover:bg-pine-dark disabled:bg-midnight/25 text-ivory text-sm font-bold px-4 shadow-sm transition-colors"
             >
               {createMutation.isPending ? 'Posting…' : '+ Post Need'}
             </button>
           </form>
         </section>
       ) : (
-        <div className="rounded-xl bg-slate-100 border border-slate-200 px-4 py-3 text-xs text-slate-600">
-          Shelter coordinators assigned to <strong>{shelter.name}</strong> can post or adjust needs
-          here.
+        <div className="rounded-2xl bg-frost-light border border-frost-deep px-4 py-3 text-xs sm:text-sm text-midnight-muted">
+          Shelter coordinators assigned to <strong className="text-midnight">{shelter.name}</strong>{' '}
+          can post or adjust winter needs here.
         </div>
       )}
 
       {renderReceiptsSection && renderReceiptsSection(id, canManage)}
 
       <section className="space-y-3">
-        <h2 className="text-base font-bold text-slate-900">
+        <h2 className="font-display text-xl font-bold text-midnight">
           Needs at {shelter.name} ({requests.length})
         </h2>
 
@@ -407,11 +424,12 @@ export function ShelterDetailPage({
           <SkeletonList count={2} />
         ) : requests.length === 0 ? (
           <EmptyState
+            illustration={<ShelterHouseIllustration className="w-14 h-14" />}
             title="No requests posted for this shelter yet"
-            description="Coordinators can post winter blanket and clothing needs above."
+            description="Authorized coordinators can post winter blanket and clothing needs above."
           />
         ) : (
-          <div className="grid gap-3">
+          <div className="grid gap-3.5">
             {requests.map((req) => (
               <EditableRequestCard key={req.requestId} req={req} canManage={canManage} />
             ))}

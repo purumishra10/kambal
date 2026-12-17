@@ -9,6 +9,12 @@ import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, getErrorMessage } from '../api';
 import {
+  CategoryIllustration,
+  ClockSvg,
+  DonationBoxIllustration,
+  MapPinSvg,
+} from '../components/illustrations/WinterIcons';
+import {
   CategoryBadge,
   EmptyState,
   ErrorAlert,
@@ -48,6 +54,7 @@ export function CollectionPointDetailPage({
     queryKey: ['bundles', 'cp', id, devUserId],
     queryFn: () => api.getBundles({ collectionPointId: id }),
     enabled: Boolean(id),
+    refetchInterval: 8_000,
   });
 
   const canManage = canManageCollectionPoint(id);
@@ -76,7 +83,7 @@ export function CollectionPointDetailPage({
   const cancelBundleMutation = useMutation({
     mutationFn: (bundleId: string) => api.cancelBundle(bundleId),
     onSuccess: () => {
-      showToast('Bundle cancelled.', 'info');
+      showToast('Bundle cancelled and removed from the pickup board.', 'info');
       void queryClient.invalidateQueries({ queryKey: ['bundles'] });
       void queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
       void queryClient.invalidateQueries({ queryKey: ['activity'] });
@@ -111,38 +118,55 @@ export function CollectionPointDetailPage({
       <div>
         <Link
           to="/collection-points"
-          className="inline-flex items-center text-xs font-semibold text-sky-700 hover:underline mb-2"
+          className="inline-flex items-center min-h-[36px] text-xs font-bold text-pine hover:underline mb-2"
         >
           ← All Collection Points
         </Link>
-        <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">{cp.name}</h1>
-              <p className="text-sm text-slate-600">{cp.area}</p>
+
+        <div className="rounded-3xl bg-ivory-paper border border-midnight/12 shadow-storybook p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3.5">
+              <div className="h-14 w-14 shrink-0 rounded-2xl bg-pine-soft border border-pine/20 flex items-center justify-center">
+                <DonationBoxIllustration className="w-10 h-10" />
+              </div>
+              <div>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-midnight">
+                  {cp.name}
+                </h1>
+                <p className="text-sm text-midnight-muted flex items-center gap-1 mt-0.5">
+                  <MapPinSvg className="w-4 h-4 text-pine shrink-0" />
+                  <span>{cp.area}</span>
+                </p>
+              </div>
             </div>
-            <span className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-frost-light border border-frost-deep px-3 py-2 text-xs font-semibold text-midnight">
+              <ClockSvg className="w-3.5 h-3.5 text-pine" />
               Open {cp.openHours}
             </span>
           </div>
-          <p className="text-xs text-slate-500">
-            Coordinator: {cp.contactName} · {cp.contactPhone}
+
+          <p className="text-xs text-midnight-muted">
+            Hub Coordinator: <strong className="text-midnight">{cp.contactName}</strong> ·{' '}
+            {cp.contactPhone}
           </p>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1">
             {CATEGORIES.map((cat) => {
               const stock = cpSummary?.byCategory[cat];
               return (
                 <div
                   key={cat}
-                  className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-center"
+                  className="rounded-2xl bg-ivory border border-midnight/10 p-3 flex flex-col items-center text-center gap-1"
                 >
-                  <span className="block text-[11px] font-medium text-slate-500">
+                  <CategoryIllustration category={cat} className="w-8 h-8" />
+                  <span className="font-display text-xl font-bold text-midnight">
+                    {stock?.qty ?? 0}
+                  </span>
+                  <span className="text-[11px] font-semibold text-midnight-muted">
                     {CATEGORY_LABELS[cat]}
                   </span>
-                  <span className="text-lg font-bold text-slate-900">{stock?.qty ?? 0}</span>
-                  <span className="block text-[10px] text-slate-400">
-                    {stock?.bundleCount ?? 0} bundles
+                  <span className="text-[10px] text-midnight-muted/80">
+                    {stock?.bundleCount ?? 0} {stock?.bundleCount === 1 ? 'bundle' : 'bundles'}
                   </span>
                 </div>
               );
@@ -152,12 +176,12 @@ export function CollectionPointDetailPage({
       </div>
 
       {canManage ? (
-        <section className="rounded-2xl bg-white border border-sky-200 shadow-sm p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="rounded-3xl bg-ivory-paper border-2 border-pine/30 shadow-storybook p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Log Donation Bundle</h2>
-              <p className="text-xs text-slate-500">
-                Pack sorted items into a single bundle for a volunteer to claim and deliver.
+              <h2 className="font-display text-xl font-bold text-midnight">Log Donation Bundle</h2>
+              <p className="text-xs sm:text-sm text-midnight-muted mt-0.5">
+                Pack sorted winter items into a bundle for a volunteer to claim and deliver.
               </p>
             </div>
             {renderPhotoIntake && renderPhotoIntake(id)}
@@ -167,7 +191,7 @@ export function CollectionPointDetailPage({
             <div>
               <label
                 htmlFor="bundle-category"
-                className="block text-xs font-semibold text-slate-700 mb-1"
+                className="block text-xs font-bold text-midnight mb-1"
               >
                 Category
               </label>
@@ -175,7 +199,7 @@ export function CollectionPointDetailPage({
                 id="bundle-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as Category)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm"
+                className="w-full min-h-[44px] rounded-xl border border-midnight/20 bg-ivory px-3 text-sm font-medium text-midnight"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -186,10 +210,7 @@ export function CollectionPointDetailPage({
             </div>
 
             <div>
-              <label
-                htmlFor="bundle-qty"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
+              <label htmlFor="bundle-qty" className="block text-xs font-bold text-midnight mb-1">
                 Quantity (1–200)
               </label>
               <input
@@ -200,46 +221,43 @@ export function CollectionPointDetailPage({
                 required
                 value={qty}
                 onChange={(e) => setQty(Number(e.target.value))}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm"
+                className="w-full min-h-[44px] rounded-xl border border-midnight/20 bg-ivory px-3 text-sm font-medium text-midnight"
               />
             </div>
 
             <div>
-              <label
-                htmlFor="bundle-note"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
+              <label htmlFor="bundle-note" className="block text-xs font-bold text-midnight mb-1">
                 Note (optional)
               </label>
               <input
                 id="bundle-note"
                 type="text"
                 maxLength={200}
-                placeholder="e.g. Heavy wool, dry-cleaned"
+                placeholder="e.g. Heavy wool, freshly cleaned"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm"
+                className="w-full min-h-[44px] rounded-xl border border-midnight/20 bg-ivory px-3 text-sm text-midnight"
               />
             </div>
 
             <button
               type="submit"
               disabled={createBundleMutation.isPending}
-              className="min-h-[44px] rounded-xl bg-sky-700 hover:bg-sky-800 disabled:bg-slate-300 text-white text-sm font-bold px-4"
+              className="min-h-[44px] rounded-xl bg-pine hover:bg-pine-dark disabled:bg-midnight/25 text-ivory text-sm font-bold px-4 shadow-sm transition-colors"
             >
               {createBundleMutation.isPending ? 'Saving…' : '+ Add Bundle'}
             </button>
           </form>
         </section>
       ) : (
-        <div className="rounded-xl bg-slate-100 border border-slate-200 px-4 py-3 text-xs text-slate-600">
-          Collection point admins assigned to <strong>{cp.name}</strong> can log or cancel bundles
-          here.
+        <div className="rounded-2xl bg-frost-light border border-frost-deep px-4 py-3 text-xs sm:text-sm text-midnight-muted">
+          Collection admins assigned to <strong className="text-midnight">{cp.name}</strong> can add
+          or cancel donation bundles here.
         </div>
       )}
 
       <section className="space-y-3">
-        <h2 className="text-base font-bold text-slate-900">
+        <h2 className="font-display text-xl font-bold text-midnight">
           Bundles at {cp.name} ({(bundlesQuery.data ?? []).length})
         </h2>
 
@@ -251,29 +269,35 @@ export function CollectionPointDetailPage({
           <SkeletonList count={3} />
         ) : (bundlesQuery.data ?? []).length === 0 ? (
           <EmptyState
+            illustration={<DonationBoxIllustration className="w-14 h-14" />}
             title="No bundles logged at this hub yet"
-            description="Logged donation bundles will appear here with real-time pickup status."
+            description="Logged donation bundles will appear here with live pickup status."
           />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3.5 sm:grid-cols-2">
             {(bundlesQuery.data ?? []).map((b) => (
               <div
                 key={b.bundleId}
-                className="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col justify-between gap-3"
+                className="rounded-2xl bg-ivory-paper border border-midnight/12 shadow-storybook p-4 flex flex-col justify-between gap-3"
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <CategoryBadge category={b.category} />
-                    <StatusBadge status={b.status} />
+                <div className="flex items-start gap-3">
+                  <div className="h-12 w-12 shrink-0 rounded-xl bg-frost-light border border-frost-deep flex items-center justify-center">
+                    <CategoryIllustration category={b.category} className="w-9 h-9" />
                   </div>
-                  <p className="text-base font-bold text-slate-900 capitalize">
-                    {formatCategoryQty(b.category, b.qty)}
-                  </p>
-                  {b.note && <p className="text-xs text-slate-600">“{b.note}”</p>}
-                  <p className="text-xs text-slate-400">
-                    Logged {formatRelativeAge(b.createdAt)}
-                    {b.claimedByName ? ` · Claimed by ${b.claimedByName}` : ''}
-                  </p>
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <CategoryBadge category={b.category} />
+                      <StatusBadge status={b.status} />
+                    </div>
+                    <p className="font-display text-lg font-bold text-midnight capitalize">
+                      {formatCategoryQty(b.category, b.qty)}
+                    </p>
+                    {b.note && <p className="text-xs text-midnight-muted italic">“{b.note}”</p>}
+                    <p className="text-xs text-midnight-muted/80">
+                      Logged {formatRelativeAge(b.createdAt)}
+                      {b.claimedByName ? ` · Claimed by ${b.claimedByName}` : ''}
+                    </p>
+                  </div>
                 </div>
 
                 {canManage && b.status === 'AVAILABLE' && (
@@ -281,7 +305,7 @@ export function CollectionPointDetailPage({
                     type="button"
                     disabled={cancelBundleMutation.isPending}
                     onClick={() => cancelBundleMutation.mutate(b.bundleId)}
-                    className="self-start min-h-[44px] rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3.5 text-xs font-semibold text-rose-800 disabled:opacity-50"
+                    className="self-start min-h-[44px] rounded-xl border border-cranberry/35 bg-cranberry-soft hover:bg-cranberry/15 px-4 text-xs font-bold text-cranberry-dark disabled:opacity-50 transition-colors"
                   >
                     Cancel bundle
                   </button>

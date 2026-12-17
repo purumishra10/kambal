@@ -8,6 +8,11 @@ import {
 } from '@blanket-run/shared';
 import React from 'react';
 import { getErrorMessage } from '../api';
+import {
+  AlertBeaconSvg,
+  PineTreeIllustration,
+  SnowflakeIcon,
+} from './illustrations/WinterIcons';
 
 export function UrgencyChip({
   urgency,
@@ -17,20 +22,27 @@ export function UrgencyChip({
   escalatedFrom?: Urgency;
 }) {
   const styles: Record<Urgency, string> = {
-    HIGH: 'bg-rose-100 text-rose-800 border-rose-200',
-    MEDIUM: 'bg-amber-100 text-amber-800 border-amber-200',
-    LOW: 'bg-slate-100 text-slate-700 border-slate-200',
+    HIGH: 'bg-cranberry-soft text-cranberry-dark border-cranberry/30',
+    MEDIUM: 'bg-amber-gold-soft text-midnight border-amber-gold/50',
+    LOW: 'bg-frost-light text-midnight-muted border-frost-deep',
+  };
+
+  const dotColors: Record<Urgency, string> = {
+    HIGH: 'bg-cranberry',
+    MEDIUM: 'bg-amber-gold-dark',
+    LOW: 'bg-midnight-muted',
   };
 
   const wasEscalated = escalatedFrom && escalatedFrom !== urgency;
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[urgency]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[urgency]}`}
     >
-      {urgency}
+      <span className={`h-1.5 w-1.5 rounded-full ${dotColors[urgency]}`} aria-hidden="true" />
+      <span>{urgency}</span>
       {wasEscalated && (
-        <span className="text-[10px] font-normal opacity-80">(from {escalatedFrom})</span>
+        <span className="text-[10px] font-medium opacity-80">(from {escalatedFrom})</span>
       )}
     </span>
   );
@@ -47,22 +59,24 @@ export function SurgeBadge({
 
   if (level === 'COLD_NIGHT') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-sky-900 text-sky-50 border border-sky-700 px-2.5 py-0.5 text-xs font-semibold">
-        ❄ Cold Night{minC !== undefined ? ` (${Math.round(minC)}°C)` : ''}
+      <span className="inline-flex items-center gap-1 rounded-full bg-midnight text-frost border border-frost/30 px-2.5 py-0.5 text-xs font-semibold shadow-sm">
+        <SnowflakeIcon className="w-3.5 h-3.5 text-amber-gold" />
+        <span>Cold Night{minC !== undefined ? ` · ${Math.round(minC)}°C` : ''}</span>
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 text-xs font-semibold">
-      Cold Watch{minC !== undefined ? ` (${Math.round(minC)}°C)` : ''}
+    <span className="inline-flex items-center gap-1 rounded-full bg-frost text-midnight border border-frost-deep px-2.5 py-0.5 text-xs font-semibold">
+      <SnowflakeIcon className="w-3.5 h-3.5 text-midnight-soft" />
+      <span>Cold Watch{minC !== undefined ? ` · ${Math.round(minC)}°C` : ''}</span>
     </span>
   );
 }
 
 export function CategoryBadge({ category }: { category: Category }) {
   return (
-    <span className="inline-flex items-center rounded-lg bg-sky-50 text-sky-900 border border-sky-200 px-2.5 py-1 text-xs font-semibold">
+    <span className="inline-flex items-center rounded-lg bg-frost-light text-midnight border border-frost-deep px-2.5 py-1 text-xs font-semibold">
       {CATEGORY_LABELS[category]}
     </span>
   );
@@ -70,11 +84,11 @@ export function CategoryBadge({ category }: { category: Category }) {
 
 export function StatusBadge({ status }: { status: BundleStatus }) {
   const styles: Record<BundleStatus, string> = {
-    AVAILABLE: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    CLAIMED: 'bg-sky-50 text-sky-800 border-sky-200',
-    IN_TRANSIT: 'bg-amber-50 text-amber-900 border-amber-200',
-    DELIVERED: 'bg-slate-100 text-slate-700 border-slate-300',
-    CANCELLED: 'bg-rose-50 text-rose-700 border-rose-200',
+    AVAILABLE: 'bg-pine-soft text-pine-dark border-pine/25',
+    CLAIMED: 'bg-frost-light text-midnight border-frost-deep',
+    IN_TRANSIT: 'bg-amber-gold-soft text-midnight border-amber-gold/55',
+    DELIVERED: 'bg-pine text-ivory border-pine-dark',
+    CANCELLED: 'bg-cranberry-soft text-cranberry-dark border-cranberry/30',
   };
   const labels: Record<BundleStatus, string> = {
     AVAILABLE: 'Available',
@@ -85,22 +99,34 @@ export function StatusBadge({ status }: { status: BundleStatus }) {
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[status]}`}
+      className={`animate-status-pop inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[status]}`}
     >
       {labels[status]}
     </span>
   );
 }
 
-export function RoleBadge({ role }: { role: Role }) {
+export function RoleBadge({
+  role,
+  inverted = false,
+}: {
+  role: Role;
+  inverted?: boolean;
+}) {
   const labels: Record<Role, string> = {
     VOLUNTEER: 'Volunteer',
     COLLECTION_ADMIN: 'Collection Admin',
     SHELTER_COORD: 'Shelter Coordinator',
-    ADMIN: 'Admin',
+    ADMIN: 'System Admin',
   };
   return (
-    <span className="inline-flex items-center rounded-md bg-sky-100 text-sky-900 px-2 py-0.5 text-xs font-medium">
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+        inverted
+          ? 'bg-amber-gold/20 text-amber-gold border-amber-gold/40'
+          : 'bg-frost text-midnight border-frost-deep'
+      }`}
+    >
       {labels[role]}
     </span>
   );
@@ -108,18 +134,18 @@ export function RoleBadge({ role }: { role: Role }) {
 
 export function SkeletonList({ count = 3 }: { count?: number }) {
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3.5">
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="animate-pulse rounded-2xl bg-white border border-slate-200 p-4 space-y-3"
+          className="animate-pulse rounded-2xl bg-ivory-paper border border-midnight/10 p-5 space-y-3"
         >
           <div className="flex justify-between">
-            <div className="h-4 w-28 rounded bg-slate-200" />
-            <div className="h-4 w-16 rounded bg-slate-200" />
+            <div className="h-4 w-28 rounded-full bg-frost" />
+            <div className="h-4 w-16 rounded-full bg-frost" />
           </div>
-          <div className="h-5 w-3/4 rounded bg-slate-200" />
-          <div className="h-10 w-full rounded-xl bg-slate-100" />
+          <div className="h-5 w-3/4 rounded-lg bg-ivory-warm" />
+          <div className="h-11 w-full rounded-xl bg-frost-light" />
         </div>
       ))}
     </div>
@@ -130,16 +156,23 @@ export function EmptyState({
   title,
   description,
   action,
+  illustration,
 }: {
   title: string;
   description: string;
   action?: React.ReactNode;
+  illustration?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl bg-white border border-dashed border-slate-300 p-8 text-center">
-      <p className="text-base font-semibold text-slate-800">{title}</p>
-      <p className="mt-1 text-sm text-slate-500 max-w-md mx-auto">{description}</p>
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    <div className="rounded-3xl bg-ivory-paper border border-dashed border-midnight/20 p-8 text-center shadow-storybook">
+      <div className="flex justify-center mb-3">
+        {illustration ?? <PineTreeIllustration className="w-12 h-14 opacity-85" />}
+      </div>
+      <p className="font-display text-lg font-bold text-midnight">{title}</p>
+      <p className="mt-1.5 text-sm text-midnight-muted max-w-md mx-auto leading-relaxed">
+        {description}
+      </p>
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );
 }
@@ -155,14 +188,17 @@ export function ErrorAlert({
   return (
     <div
       role="alert"
-      className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-900 flex items-center justify-between gap-3"
+      className="rounded-2xl bg-cranberry-soft border border-cranberry/35 px-4 py-3.5 text-sm text-cranberry-dark flex flex-wrap items-center justify-between gap-3"
     >
-      <span>{getErrorMessage(error)}</span>
+      <div className="flex items-center gap-2.5">
+        <AlertBeaconSvg className="w-5 h-5 shrink-0 text-cranberry" />
+        <span className="font-medium">{getErrorMessage(error)}</span>
+      </div>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="min-h-[44px] px-3 rounded-lg bg-white border border-rose-300 text-rose-800 font-medium text-xs hover:bg-rose-100"
+          className="min-h-[44px] px-4 rounded-xl bg-ivory-paper border border-cranberry/35 text-cranberry-dark font-semibold text-xs hover:bg-white transition-colors"
         >
           Retry
         </button>
@@ -190,7 +226,7 @@ export function formatTimeRemaining(expiresIso?: string): string | null {
   const hrs = Math.floor(totalMins / 60);
   const mins = totalMins % 60;
   if (hrs > 0) {
-    return `Claim expires in ${hrs}h ${mins}m`;
+    return `${hrs}h ${mins}m left`;
   }
-  return `Claim expires in ${mins}m`;
+  return `${mins}m left`;
 }
