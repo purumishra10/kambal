@@ -70,7 +70,7 @@ export function Layout({
         isColdNightSurge ? 'bg-winter-surge-paper' : 'bg-winter-paper'
       } text-midnight`}
     >
-      <header className="sticky top-0 z-30 bg-midnight text-ivory shadow-md border-b border-frost/15">
+      <header className="relative z-30 bg-midnight text-ivory shadow-md border-b border-frost/15">
         <div className="max-w-6xl mx-auto px-3 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
             <Link
