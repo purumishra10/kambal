@@ -1,0 +1,200 @@
+import type { Location, SurgeInfo, WeatherRecord } from '@blanket-run/shared';
+import { getConfig } from './config.js';
+import { getNotifier } from './notifier.js';
+import { computeSurgeLevel } from './operations.js';
+import {
+  getLocationById,
+  getWeatherByLocation,
+  listLocations,
+  listWeather,
+  putWeather,
+  writeActivity,
+} from './repos.js';
+
+export interface ForecastReading {
+  forecastMinC: number;
+  forecastDate: string;
+  source: string;
+}
+
+export interface WeatherClient {
+  fetchTonightMinC(shelter: Pick<Location, 'locationId' | 'lat' | 'lng'>): Promise<ForecastReading>;
+}
+
+export class FixtureWeatherClient implements WeatherClient {
+  async fetchTonightMinC(
+    shelter: Pick<Location, 'locationId' | 'lat' | 'lng'>,
+  ): Promise<ForecastReading> {
+    const today = new Date().toISOString().slice(0, 10);
+    // Deterministic mild-to-cool winter temperatures by location hash (9.5C - 13.5C)
+    let hash = 0;
+    for (let i = 0; i < shelter.locationId.length; i++) {
+      hash = (hash * 31 + shelter.locationId.charCodeAt(i)) % 100;
+    }
+    const forecastMinC = Math.round((9.5 + (hash % 40) / 10) * 10) / 10;
+    return {
+      forecastMinC,
+      forecastDate: today,
+      source: 'fixture',
+    };
+  }
+}
+
+export class OpenMeteoClient implements WeatherClient {
+  async fetchTonightMinC(
+    shelter: Pick<Location, 'locationId' | 'lat' | 'lng'>,
+  ): Promise<ForecastReading> {
+    const url = new URL('https://api.open-meteo.com/v1/forecast');
+    url.searchParams.set('latitude', String(shelter.lat));
+    url.searchParams.set('longitude', String(shelter.lng));
+    url.searchParams.set('daily', 'temperature_2m_min');
+    url.searchParams.set('timezone', 'auto');
+    url.searchParams.set('forecast_days', '1');
+
+    const res = await fetch(url.toString());
+    if (!res.ok) {
+      throw new Error(`Open-Meteo HTTP ${res.status}`);
+    }
+    const data = (await res.json()) as {
+      daily?: { time?: string[]; temperature_2m_min?: number[] };
+    };
+    const minC = data.daily?.temperature_2m_min?.[0];
+    const date = data.daily?.time?.[0] ?? new Date().toISOString().slice(0, 10);
+    if (typeof minC !== 'number') {
+      throw new Error('Open-Meteo response missing daily.temperature_2m_min');
+    }
+    return {
+      forecastMinC: minC,
+      forecastDate: date,
+      source: 'open-meteo',
+    };
+  }
+}
+
+export function getWeatherClient(): WeatherClient {
+  return getConfig().weatherMode === 'live' ? new OpenMeteoClient() : new FixtureWeatherClient();
+}
+
+export function toSurgeInfo(shelter: Location, record?: WeatherRecord): SurgeInfo {
+  const fallbackNow = new Date().toISOString();
+  const { level, effectiveMinC } = computeSurgeLevel(record);
+  const hasOverride = record?.overrideMinC !== undefined;
+
+  return {
+    locationId: shelter.locationId,
+    name: shelter.name,
+    forecastMinC: effectiveMinC ?? 12,
+    ...(hasOverride ? { overrideMinC: record!.overrideMinC } : {}),
+    level,
+    source: hasOverride ? 'override' : record?.source ?? 'default',
+    fetchedAt: record?.fetchedAt ?? fallbackNow,
+  };
+}
+
+export async function refreshAllShelterWeather(): Promise<SurgeInfo[]> {
+  const shelters = await listLocations('SHELTER');
+  const client = getWeatherClient();
+  const notifier = getNotifier();
+  const results: SurgeInfo[] = [];
+
+  for (const shelter of shelters) {
+    const existing = await getWeatherByLocation(shelter.locationId);
+    const prevLevel = computeSurgeLevel(existing ?? undefined).level;
+
+    const reading = await client.fetchTonightMinC(shelter);
+    const now = new Date().toISOString();
+    const record: WeatherRecord = {
+      locationId: shelter.locationId,
+      forecastMinC: reading.forecastMinC,
+      forecastDate: reading.forecastDate,
+      source: reading.source,
+      fetchedAt: now,
+      ...(existing?.overrideMinC !== undefined ? { overrideMinC: existing.overrideMinC } : {}),
+    };
+
+    await putWeather(record);
+    const nextInfo = toSurgeInfo(shelter, record);
+    results.push(nextInfo);
+
+    if (prevLevel !== 'COLD_NIGHT' && nextInfo.level === 'COLD_NIGHT') {
+      await notifier.notifyVolunteers({
+        type: 'COLD_NIGHT_ALERT',
+        message: `Cold night tonight near ${shelter.name} (${Math.round(nextInfo.forecastMinC)}C). Shelter needs escalated to HIGH urgency.`,
+      });
+      await writeActivity({
+        type: 'COLD_NIGHT_ALERT',
+        actorId: 'weather-monitor',
+        actorName: 'Weather Monitor',
+        summary: `Cold-Night Surge triggered near ${shelter.name} (${Math.round(nextInfo.forecastMinC)}C)`,
+        entityId: shelter.locationId,
+      });
+    }
+  }
+
+  return results;
+}
+
+export async function getSurgeList(): Promise<SurgeInfo[]> {
+  const [shelters, records] = await Promise.all([listLocations('SHELTER'), listWeather()]);
+  const recordMap = new Map(records.map((r) => [r.locationId, r]));
+
+  return shelters.map((shelter) => toSurgeInfo(shelter, recordMap.get(shelter.locationId)));
+}
+
+export async function applySurgeOverride(
+  locationId: string,
+  minC: number | null,
+  actor: { userId: string; name: string },
+): Promise<SurgeInfo> {
+  const shelter = await getLocationById(locationId);
+  if (!shelter || shelter.type !== 'SHELTER') {
+    throw new Error(`Shelter ${locationId} not found`);
+  }
+
+  const existing = await getWeatherByLocation(locationId);
+  const prevLevel = computeSurgeLevel(existing ?? undefined).level;
+  const now = new Date().toISOString();
+
+  let baseForecast = existing?.forecastMinC;
+  let forecastDate = existing?.forecastDate ?? now.slice(0, 10);
+  let baseSource = existing?.source ?? 'fixture';
+
+  if (baseForecast === undefined) {
+    const reading = await new FixtureWeatherClient().fetchTonightMinC(shelter);
+    baseForecast = reading.forecastMinC;
+    forecastDate = reading.forecastDate;
+    baseSource = reading.source;
+  }
+
+  const nextRecord: WeatherRecord = {
+    locationId,
+    forecastMinC: baseForecast,
+    forecastDate,
+    source: baseSource,
+    fetchedAt: now,
+    ...(minC !== null ? { overrideMinC: minC } : {}),
+  };
+
+  await putWeather(nextRecord);
+  const info = toSurgeInfo(shelter, nextRecord);
+
+  if (prevLevel !== 'COLD_NIGHT' && info.level === 'COLD_NIGHT') {
+    await getNotifier().notifyVolunteers({
+      type: 'COLD_NIGHT_ALERT',
+      message: `Cold night tonight near ${shelter.name} (${Math.round(info.forecastMinC)}C). Shelter needs escalated to HIGH urgency.`,
+    });
+  }
+
+  await writeActivity({
+    type: 'SURGE_OVERRIDE',
+    actorId: actor.userId,
+    actorName: actor.name,
+    summary:
+      minC !== null
+        ? `${actor.name} set forecast override for ${shelter.name} to ${minC}C (${info.level})`
+        : `${actor.name} cleared forecast override for ${shelter.name}`,
+    entityId: locationId,
+  });
+
+  return info;
+}

@@ -10,6 +10,7 @@ import { registerBundleRoutes } from '../routes/bundles.js';
 import { registerLocationRoutes } from '../routes/locations.js';
 import { registerNotificationRoutes } from '../routes/notifications.js';
 import { registerRequestRoutes } from '../routes/requests.js';
+import { registerSurgeRoutes } from '../routes/surge.js';
 
 export function buildRouter(): Router {
   const router = new Router();
@@ -30,6 +31,7 @@ export function buildRouter(): Router {
   registerNotificationRoutes(router);
   registerActivityRoutes(router);
   registerAdminRoutes(router);
+  registerSurgeRoutes(router);
 
   return router;
 }

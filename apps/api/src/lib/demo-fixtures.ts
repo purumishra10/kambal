@@ -9,6 +9,7 @@ import {
   writeActivity,
 } from './repos.js';
 import { ensureTables } from './tables.js';
+import { refreshAllShelterWeather } from './weather.js';
 
 export async function loadDemoFixtures(opts?: { wipeFirst?: boolean }): Promise<{
   users: number;
@@ -346,6 +347,8 @@ export async function loadDemoFixtures(opts?: { wipeFirst?: boolean }): Promise<
       updatedAt: ts,
     });
   }
+
+  await refreshAllShelterWeather();
 
   await writeActivity({
     type: 'DEMO_RESET',
