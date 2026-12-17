@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { api } from './api';
 import { Layout } from './components/Layout';
+import { ShelterReceiptsSection } from './components/ShelterReceiptsSection';
 import { SnapAndSortButton } from './components/SnapAndSortModal';
 import {
   AdminSurgeQuickToggle,
@@ -77,7 +78,14 @@ export function App() {
         <Route path="/shelters" element={<SheltersPage surgeByShelter={surgeByShelter} />} />
         <Route
           path="/shelters/:id"
-          element={<ShelterDetailPage surgeByShelter={surgeByShelter} />}
+          element={
+            <ShelterDetailPage
+              surgeByShelter={surgeByShelter}
+              renderReceiptsSection={(shelterId, canManage) => (
+                <ShelterReceiptsSection shelterId={shelterId} canManage={canManage} />
+              )}
+            />
+          }
         />
         <Route
           path="/map"

@@ -1,4 +1,6 @@
 import type {
+  Activity,
+  Bundle,
   BundleMatch,
   IntakeAnalysisResult,
   Notification,
@@ -116,6 +118,100 @@ describe('Phase 1C extras', () => {
     expect(okRes.data.suggestions.length).toBeGreaterThanOrEqual(3);
     expect(okRes.data.notes).toBeTruthy();
 
+    await world.assertInvariantsClean();
+  });
+
+  it('(1C.3) Delivery Handshake confirms receipt, adjusts request stock on discrepancy, logs DISCREPANCY, and notifies volunteer', async () => {
+    const world = await setupCleanFixtureWorld(2);
+    const [vol] = world.volunteers;
+
+    const req = await world.createRequest({
+      shelterId: world.shelterA.locationId,
+      category: 'BLANKET',
+      qtyRequested: 10,
+      urgency: 'HIGH',
+    });
+    const bundle = await world.createBundle({ category: 'BLANKET', qty: 10 });
+
+    await apiCall({
+      method: 'POST',
+      path: `/bundles/${bundle.bundleId}/claim`,
+      userId: vol!.userId,
+    });
+    await apiCall({
+      method: 'POST',
+      path: `/bundles/${bundle.bundleId}/assign`,
+      userId: vol!.userId,
+      body: { requestId: req.requestId },
+    });
+    await apiCall({
+      method: 'POST',
+      path: `/bundles/${bundle.bundleId}/pickup`,
+      userId: vol!.userId,
+    });
+    await apiCall({
+      method: 'POST',
+      path: `/bundles/${bundle.bundleId}/deliver`,
+      userId: vol!.userId,
+    });
+
+    // Wrong shelter coordinator cannot confirm receipt
+    const wrongCoord = await apiCall({
+      method: 'POST',
+      path: `/bundles/${bundle.bundleId}/confirm-receipt`,
+      userId: world.coordB.userId,
+      body: { receivedQty: 10 },
+    });
+    expect(wrongCoord.status).toBe(403);
+
+    // Shelter A coordinator confirms 8 received instead of 10 -> discrepancy of -2!
+    const confirmRes = await apiCall<Bundle>({
+      method: 'POST',
+      path: `/bundles/${bundle.bundleId}/confirm-receipt`,
+      userId: world.coordA.userId,
+      body: { receivedQty: 8 },
+    });
+    expect(confirmRes.status).toBe(200);
+    expect(confirmRes.data.receivedQty).toBe(8);
+
+    // Duplicate confirm is rejected
+    const dupConfirm = await apiCall({
+      method: 'POST',
+      path: `/bundles/${bundle.bundleId}/confirm-receipt`,
+      userId: world.coordA.userId,
+      body: { receivedQty: 8 },
+    });
+    expect(dupConfirm.status).toBe(409);
+
+    // Request qtyDelivered adjusted from 10 -> 8, qtyOpen from 0 -> 2, and reopened from FULFILLED -> OPEN!
+    const reqList = await apiCall<ShelterRequest[]>({
+      method: 'GET',
+      path: '/requests',
+      userId: vol!.userId,
+      query: { shelterId: world.shelterA.locationId },
+    });
+    const updatedReq = reqList.data.find((r) => r.requestId === req.requestId)!;
+    expect(updatedReq.qtyDelivered).toBe(8);
+    expect(updatedReq.qtyOpen).toBe(2);
+    expect(updatedReq.status).toBe('OPEN');
+
+    // DISCREPANCY activity row written
+    const activityRes = await apiCall<Activity[]>({
+      method: 'GET',
+      path: '/activity',
+      userId: world.admin.userId,
+    });
+    expect(activityRes.data.some((a) => a.type === 'DISCREPANCY')).toBe(true);
+
+    // Volunteer received DELIVERY_RECEIVED notification
+    const notifs = await apiCall<Notification[]>({
+      method: 'GET',
+      path: '/notifications',
+      userId: vol!.userId,
+    });
+    expect(notifs.data.some((n) => n.type === 'DELIVERY_RECEIVED')).toBe(true);
+
+    // Invariants I2-I4 remain 100% clean after discrepancy adjustment!
     await world.assertInvariantsClean();
   });
 });

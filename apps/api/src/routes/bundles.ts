@@ -2,6 +2,7 @@ import { TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import {
   AssignBundleBodySchema,
   BundlesQuerySchema,
+  ConfirmReceiptBodySchema,
   CreateBundleBodySchema,
   formatCategoryQty,
   type Bundle,
@@ -11,6 +12,7 @@ import { getUser, requireLocationAccess, requireRoles } from '../lib/auth.js';
 import { getConfig } from '../lib/config.js';
 import { getDocClient, tableName } from '../lib/db.js';
 import { conflictError, forbiddenError, notFoundError, validationError } from '../lib/errors.js';
+import { getNotifier } from '../lib/notifier.js';
 import { computeMatchesForBundle, releaseBundleOperation } from '../lib/operations.js';
 import {
   getBundleById,
@@ -532,5 +534,156 @@ export function registerBundleRoutes(router: Router): void {
   router.get('/bundles/:id/matches', async ({ event, params }) => {
     await getUser(event);
     return computeMatchesForBundle(params.id!);
+  });
+
+  router.post('/bundles/:id/confirm-receipt', async (ctx) => {
+    const user = await getUser(ctx.event);
+    const bundleId = ctx.params.id!;
+    const body = ConfirmReceiptBodySchema.parse(ctx.parseJsonBody());
+
+    const bundle = await getBundleById(bundleId, true);
+    if (!bundle) {
+      throw notFoundError(`Bundle ${bundleId} not found`);
+    }
+    if (bundle.status !== 'DELIVERED') {
+      throw conflictError('INVALID_STATE', 'Only DELIVERED bundles can be confirmed');
+    }
+    if (!bundle.targetShelterId) {
+      throw conflictError('INVALID_STATE', 'Delivered bundle is missing targetShelterId');
+    }
+
+    requireLocationAccess(user, 'SHELTER_COORD', bundle.targetShelterId);
+
+    const now = new Date().toISOString();
+    const doc = getDocClient();
+
+    let confirmedBundle: Bundle;
+    try {
+      const res = await doc.send(
+        new UpdateCommand({
+          TableName: tableName('Bundles'),
+          Key: { bundleId },
+          UpdateExpression: 'SET receivedQty = :receivedQty, updatedAt = :now',
+          ConditionExpression:
+            'attribute_exists(bundleId) AND #status = :delivered AND attribute_not_exists(receivedQty)',
+          ExpressionAttributeNames: { '#status': 'status' },
+          ExpressionAttributeValues: {
+            ':receivedQty': body.receivedQty,
+            ':delivered': 'DELIVERED',
+            ':now': now,
+          },
+          ReturnValues: 'ALL_NEW',
+        }),
+      );
+      confirmedBundle = res.Attributes as Bundle;
+    } catch (err: any) {
+      if (err?.name === 'ConditionalCheckFailedException') {
+        throw conflictError('INVALID_STATE', 'Receipt has already been confirmed for this bundle');
+      }
+      throw err;
+    }
+
+    const shelter = await getLocationById(bundle.targetShelterId);
+    const shelterName = shelter?.name ?? bundle.targetShelterId;
+    const diff = body.receivedQty - bundle.qty;
+
+    if (diff !== 0 && bundle.requestId) {
+      const reqUpdate = await doc.send(
+        new UpdateCommand({
+          TableName: tableName('Requests'),
+          Key: { requestId: bundle.requestId },
+          UpdateExpression: 'SET updatedAt = :now ADD qtyDelivered :diff, qtyOpen :negDiff',
+          ConditionExpression: 'attribute_exists(requestId)',
+          ExpressionAttributeValues: {
+            ':now': now,
+            ':diff': diff,
+            ':negDiff': -diff,
+          },
+          ReturnValues: 'ALL_NEW',
+        }),
+      );
+
+      const updatedReq = reqUpdate.Attributes as
+        | { status: string; qtyDelivered: number; qtyRequested: number }
+        | undefined;
+
+      if (updatedReq) {
+        if (updatedReq.status === 'FULFILLED' && updatedReq.qtyDelivered < updatedReq.qtyRequested) {
+          try {
+            await doc.send(
+              new UpdateCommand({
+                TableName: tableName('Requests'),
+                Key: { requestId: bundle.requestId },
+                UpdateExpression: 'SET #status = :open, updatedAt = :now',
+                ConditionExpression: '#status = :fulfilled AND qtyDelivered < qtyRequested',
+                ExpressionAttributeNames: { '#status': 'status' },
+                ExpressionAttributeValues: {
+                  ':open': 'OPEN',
+                  ':fulfilled': 'FULFILLED',
+                  ':now': new Date().toISOString(),
+                },
+              }),
+            );
+          } catch (err: any) {
+            if (err?.name !== 'ConditionalCheckFailedException') throw err;
+          }
+        } else if (
+          updatedReq.status === 'OPEN' &&
+          updatedReq.qtyDelivered >= updatedReq.qtyRequested
+        ) {
+          try {
+            await doc.send(
+              new UpdateCommand({
+                TableName: tableName('Requests'),
+                Key: { requestId: bundle.requestId },
+                UpdateExpression: 'SET #status = :fulfilled, updatedAt = :now',
+                ConditionExpression: '#status = :open AND qtyDelivered >= qtyRequested',
+                ExpressionAttributeNames: { '#status': 'status' },
+                ExpressionAttributeValues: {
+                  ':fulfilled': 'FULFILLED',
+                  ':open': 'OPEN',
+                  ':now': new Date().toISOString(),
+                },
+              }),
+            );
+          } catch (err: any) {
+            if (err?.name !== 'ConditionalCheckFailedException') throw err;
+          }
+        }
+      }
+
+      await writeActivity({
+        type: 'DISCREPANCY',
+        actorId: user.userId,
+        actorName: user.name,
+        summary: `Receipt discrepancy at ${shelterName}: expected ${bundle.qty}, received ${body.receivedQty} ${bundle.category.toLowerCase()}`,
+        entityId: bundleId,
+        meta: {
+          expectedQty: bundle.qty,
+          receivedQty: body.receivedQty,
+          diff,
+          requestId: bundle.requestId,
+        },
+      });
+    } else {
+      await writeActivity({
+        type: 'DELIVERY_CONFIRMED',
+        actorId: user.userId,
+        actorName: user.name,
+        summary: `${user.name} confirmed receipt of ${formatCategoryQty(bundle.category, body.receivedQty)} at ${shelterName}`,
+        entityId: bundleId,
+      });
+    }
+
+    if (bundle.claimedBy) {
+      await getNotifier().notify({
+        userId: bundle.claimedBy,
+        type: 'DELIVERY_RECEIVED',
+        message: `${shelterName} confirmed receipt of ${body.receivedQty} (of ${bundle.qty}) ${bundle.category.toLowerCase()}. Thank you for delivering!`,
+        bundleId,
+      });
+    }
+
+    return confirmedBundle;
   });
 }
