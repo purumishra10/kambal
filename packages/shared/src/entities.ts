@@ -1,0 +1,112 @@
+import { z } from 'zod';
+import {
+  BundleStatusSchema,
+  CategorySchema,
+  LocationTypeSchema,
+  NotificationTypeSchema,
+  RequestStatusSchema,
+  RoleSchema,
+  SurgeLevelSchema,
+  UrgencySchema,
+} from './enums.js';
+
+export const UserSchema = z.object({
+  userId: z.string().min(1),
+  name: z.string().min(1),
+  role: RoleSchema,
+  locationIds: z.array(z.string()).default([]),
+  createdAt: z.string(),
+});
+export type User = z.infer<typeof UserSchema>;
+
+export const LocationSchema = z.object({
+  locationId: z.string().min(1),
+  type: LocationTypeSchema,
+  name: z.string().min(1),
+  area: z.string().min(1),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  contactName: z.string().min(1),
+  contactPhone: z.string().min(1),
+  openHours: z.string().min(1),
+});
+export type Location = z.infer<typeof LocationSchema>;
+
+export const BundleSchema = z.object({
+  bundleId: z.string().min(1),
+  collectionPointId: z.string().min(1),
+  category: CategorySchema,
+  qty: z.number().int().min(1).max(200),
+  note: z.string().optional(),
+  status: BundleStatusSchema,
+  claimedBy: z.string().optional(),
+  claimedByName: z.string().optional(),
+  claimedAt: z.string().optional(),
+  claimExpiresAt: z.string().optional(),
+  requestId: z.string().optional(),
+  targetShelterId: z.string().optional(),
+  assignedAt: z.string().optional(),
+  pickedUpAt: z.string().optional(),
+  deliveredAt: z.string().optional(),
+  receivedQty: z.number().int().min(0).optional(),
+  rerouteNeeded: z.boolean().default(false),
+  rerouteReason: z.string().optional(),
+  createdBy: z.string().min(1),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Bundle = z.infer<typeof BundleSchema>;
+
+export const ShelterRequestSchema = z.object({
+  requestId: z.string().min(1),
+  shelterId: z.string().min(1),
+  category: CategorySchema,
+  qtyRequested: z.number().int().min(0).max(500),
+  qtyDelivered: z.number().int().min(0),
+  qtyReserved: z.number().int().min(0),
+  qtyOpen: z.number().int(),
+  urgency: UrgencySchema,
+  effectiveUrgency: UrgencySchema.optional(),
+  surgeLevel: SurgeLevelSchema.optional(),
+  status: RequestStatusSchema,
+  note: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type ShelterRequest = z.infer<typeof ShelterRequestSchema>;
+
+export const NotificationSchema = z.object({
+  userId: z.string().min(1),
+  sk: z.string().min(1),
+  notificationId: z.string().min(1),
+  type: NotificationTypeSchema,
+  message: z.string().min(1),
+  bundleId: z.string().optional(),
+  readAt: z.string().optional(),
+  createdAt: z.string().optional(),
+});
+export type Notification = z.infer<typeof NotificationSchema>;
+
+export const ActivitySchema = z.object({
+  pk: z.literal('ACT'),
+  sk: z.string().min(1),
+  activityId: z.string().optional(),
+  type: z.string().min(1),
+  actorId: z.string().min(1),
+  actorName: z.string().min(1),
+  summary: z.string().min(1),
+  entityId: z.string().optional(),
+  meta: z.record(z.string(), z.unknown()).optional(),
+  createdAt: z.string().optional(),
+});
+export type Activity = z.infer<typeof ActivitySchema>;
+
+export const WeatherRecordSchema = z.object({
+  locationId: z.string().min(1),
+  forecastMinC: z.number(),
+  forecastDate: z.string(),
+  source: z.string(),
+  fetchedAt: z.string(),
+  overrideMinC: z.number().optional(),
+});
+export type WeatherRecord = z.infer<typeof WeatherRecordSchema>;

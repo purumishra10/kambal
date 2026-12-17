@@ -21,7 +21,7 @@
     "weather": "npm --workspace @blanket-run/api run weather",
     "invariants": "npm --workspace @blanket-run/api run invariants",
     "test": "node ./node_modules/vitest/vitest.mjs run",
-    "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
+    "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "node ./node_modules/eslint/bin/eslint.js ."
   },
   "devDependencies": {
