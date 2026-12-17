@@ -4,6 +4,12 @@ import type {
 } from 'aws-lambda';
 import { getUser } from '../lib/auth.js';
 import { Router } from '../lib/router.js';
+import { registerActivityRoutes } from '../routes/activity.js';
+import { registerAdminRoutes } from '../routes/admin.js';
+import { registerBundleRoutes } from '../routes/bundles.js';
+import { registerLocationRoutes } from '../routes/locations.js';
+import { registerNotificationRoutes } from '../routes/notifications.js';
+import { registerRequestRoutes } from '../routes/requests.js';
 
 export function buildRouter(): Router {
   const router = new Router();
@@ -17,6 +23,13 @@ export function buildRouter(): Router {
   router.get('/me', async ({ event }) => {
     return getUser(event);
   });
+
+  registerLocationRoutes(router);
+  registerBundleRoutes(router);
+  registerRequestRoutes(router);
+  registerNotificationRoutes(router);
+  registerActivityRoutes(router);
+  registerAdminRoutes(router);
 
   return router;
 }
