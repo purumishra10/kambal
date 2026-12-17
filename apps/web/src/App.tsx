@@ -1,6 +1,7 @@
 import { Link, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { EmptyState } from './components/ui';
+import { PickupsPage } from './pages/PickupsPage';
 
 function RoutePlaceholder({ title, description }: { title: string; description: string }) {
   return (
@@ -32,15 +33,7 @@ export function App() {
             />
           }
         />
-        <Route
-          path="/pickups"
-          element={
-            <RoutePlaceholder
-              title="Pickup Board"
-              description="Available bundles ready to claim."
-            />
-          }
-        />
+        <Route path="/pickups" element={<PickupsPage />} />
         <Route
           path="/my"
           element={
