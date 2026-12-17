@@ -11,11 +11,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 async function main() {
   await ensureTables();
   const friendSeedScript = resolve(__dirname, 'seed.ts');
-  const friendSeedData = resolve(__dirname, '../../../data/seed.json');
+  const friendSeedData = resolve(__dirname, '../../data/seed.json');
 
   if (existsSync(friendSeedScript) && existsSync(friendSeedData)) {
     await wipeAllTables();
-    const tsxCli = resolve(__dirname, '../../../node_modules/tsx/dist/cli.mjs');
+    const tsxCli = resolve(__dirname, '../../node_modules/tsx/dist/cli.mjs');
     const res = spawnSync(process.execPath, [tsxCli, friendSeedScript], {
       stdio: 'inherit',
       env: process.env,

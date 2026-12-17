@@ -4,7 +4,8 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "frontend",
+    "backend"
   ],
   "engines": {
     "node": ">=20.0.0"

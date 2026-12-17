@@ -1,0 +1,30 @@
+{
+  "name": "@blanket-run/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../node_modules/tsx/dist/cli.mjs watch src/dev-server.ts",
+    "start": "node ../node_modules/tsx/dist/cli.mjs src/dev-server.ts",
+    "db:create": "node ../node_modules/tsx/dist/cli.mjs scripts/create-tables.ts",
+    "db:seed": "node ../node_modules/tsx/dist/cli.mjs scripts/seed.ts",
+    "db:fixtures": "node ../node_modules/tsx/dist/cli.mjs scripts/load-fixtures.ts",
+    "demo:reset": "node ../node_modules/tsx/dist/cli.mjs scripts/reset-demo.ts",
+    "sweep": "node ../node_modules/tsx/dist/cli.mjs scripts/sweep.ts",
+    "weather": "node ../node_modules/tsx/dist/cli.mjs scripts/weather.ts",
+    "invariants": "node ../node_modules/tsx/dist/cli.mjs scripts/verify-invariants.ts",
+    "typecheck": "node ../node_modules/typescript/bin/tsc --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.716.0",
+    "@aws-sdk/lib-dynamodb": "^3.716.0",
+    "@blanket-run/shared": "*",
+    "express": "^4.21.2",
+    "ulid": "^2.3.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.146",
+    "@types/express": "^5.0.0"
+  }
+}

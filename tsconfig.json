@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["vitest.config.ts", "packages/*/src/**/*.ts", "apps/api/src/**/*.ts", "apps/api/scripts/**/*.ts", "apps/api/test/**/*.ts"]
+  "include": ["vitest.config.ts", "packages/*/src/**/*.ts", "backend/src/**/*.ts", "backend/scripts/**/*.ts", "backend/test/**/*.ts"]
 }
