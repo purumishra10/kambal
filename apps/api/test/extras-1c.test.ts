@@ -1,5 +1,6 @@
 import type {
   BundleMatch,
+  IntakeAnalysisResult,
   Notification,
   ShelterRequest,
   SurgeInfo,
@@ -85,6 +86,35 @@ describe('Phase 1C extras', () => {
     expect(matches.data[0]!.requestId).toBe(reqA.requestId);
     expect(matches.data[0]!.effectiveUrgency).toBe('HIGH');
     expect(matches.data[1]!.requestId).toBe(reqB.requestId);
+
+    await world.assertInvariantsClean();
+  });
+
+  it('(1C.2) Snap and Sort Intake validates base64 PNG/JPEG images and returns MockClassifier suggestions without auto-saving', async () => {
+    const world = await setupCleanFixtureWorld(1);
+    const [vol] = world.volunteers;
+    const samplePng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+    // Volunteer cannot call /intake/analyze
+    const forbiddenRes = await apiCall({
+      method: 'POST',
+      path: '/intake/analyze',
+      userId: vol!.userId,
+      body: { imageBase64: samplePng },
+    });
+    expect(forbiddenRes.status).toBe(403);
+
+    // Collection admin gets deterministic suggestions
+    const okRes = await apiCall<IntakeAnalysisResult>({
+      method: 'POST',
+      path: '/intake/analyze',
+      userId: world.cpAdmin.userId,
+      body: { imageBase64: samplePng },
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.data.suggestions.length).toBeGreaterThanOrEqual(3);
+    expect(okRes.data.notes).toBeTruthy();
 
     await world.assertInvariantsClean();
   });

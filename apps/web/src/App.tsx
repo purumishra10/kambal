@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { api } from './api';
 import { Layout } from './components/Layout';
+import { SnapAndSortButton } from './components/SnapAndSortModal';
 import {
   AdminSurgeQuickToggle,
   PickupSurgeNeedsStrip,
@@ -65,7 +66,14 @@ export function App() {
         />
         <Route path="/my" element={<MyDeliveriesPage />} />
         <Route path="/collection-points" element={<CollectionPointsPage />} />
-        <Route path="/collection-points/:id" element={<CollectionPointDetailPage />} />
+        <Route
+          path="/collection-points/:id"
+          element={
+            <CollectionPointDetailPage
+              renderPhotoIntake={(cpId) => <SnapAndSortButton collectionPointId={cpId} />}
+            />
+          }
+        />
         <Route path="/shelters" element={<SheltersPage surgeByShelter={surgeByShelter} />} />
         <Route
           path="/shelters/:id"

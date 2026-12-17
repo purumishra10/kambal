@@ -7,6 +7,7 @@ import { Router } from '../lib/router.js';
 import { registerActivityRoutes } from '../routes/activity.js';
 import { registerAdminRoutes } from '../routes/admin.js';
 import { registerBundleRoutes } from '../routes/bundles.js';
+import { registerIntakeRoutes } from '../routes/intake.js';
 import { registerLocationRoutes } from '../routes/locations.js';
 import { registerNotificationRoutes } from '../routes/notifications.js';
 import { registerRequestRoutes } from '../routes/requests.js';
@@ -32,6 +33,7 @@ export function buildRouter(): Router {
   registerActivityRoutes(router);
   registerAdminRoutes(router);
   registerSurgeRoutes(router);
+  registerIntakeRoutes(router);
 
   return router;
 }
