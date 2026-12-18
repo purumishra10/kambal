@@ -15,27 +15,23 @@ export function RequestProgressBar({ req }: { req: ShelterRequest }) {
   return (
     <div className="space-y-2">
       <div
-        className="relative h-3.5 w-full rounded-full bg-frost overflow-hidden flex border border-midnight/10"
+        className="segments relative h-4 w-full rounded-sm bg-frost overflow-hidden flex border border-midnight/10"
         role="progressbar"
         aria-label={`Shelter need progress: ${req.qtyDelivered} delivered, ${req.qtyReserved} reserved, ${openCount} open out of ${req.qtyRequested} requested`}
         aria-valuenow={req.qtyDelivered}
         aria-valuemin={0}
         aria-valuemax={Math.max(req.qtyRequested, totalCovered)}
       >
-        {deliveredPct > 0 && (
           <div
             style={{ width: `${deliveredPct}%` }}
             className="bg-pine h-full transition-all duration-700 ease-out"
             title={`Delivered: ${req.qtyDelivered}`}
           />
-        )}
-        {reservedPct > 0 && (
           <div
             style={{ width: `${reservedPct}%` }}
             className="bg-amber-gold h-full transition-all duration-700 ease-out"
             title={`Reserved en route: ${req.qtyReserved}`}
           />
-        )}
         {targetMarkerPct !== null && (
           <div
             style={{ left: `${targetMarkerPct}%` }}

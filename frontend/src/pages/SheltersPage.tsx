@@ -1,3 +1,4 @@
+import { Building } from '../components/illustrations/Building';
 import { CATEGORY_LABELS, type ShelterRequest, type SurgeInfo } from '@blanket-run/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -79,7 +80,7 @@ export function SheltersPage({ surgeByShelter }: { surgeByShelter?: Map<string, 
           description="Reset demo seed from the Home page to populate winter night shelters."
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="places grid gap-6 md:grid-cols-2">
           {(sheltersQuery.data ?? []).map((shelter) => {
             const openNeeds = requestsByShelter.get(shelter.locationId) ?? [];
             const isManaged = canManageShelter(shelter.locationId);
@@ -93,18 +94,16 @@ export function SheltersPage({ surgeByShelter }: { surgeByShelter?: Map<string, 
               <Link
                 key={shelter.locationId}
                 to={`/shelters/${shelter.locationId}`}
-                className={`group rounded-3xl bg-ivory-paper border shadow-storybook hover:shadow-storybook-hover p-5 flex flex-col justify-between gap-4 transition-all ${
+                className={`place group rounded-3xl bg-ivory-paper border shadow-storybook hover:shadow-storybook-hover p-5 flex flex-col justify-between gap-4 transition-all ${
                   inferredLevel === 'COLD_NIGHT' || hasHighUrgency
                     ? 'border-cranberry/40 hover:border-cranberry'
                     : 'border-midnight/12 hover:border-pine/50'
                 }`}
               >
                 <div className="space-y-3.5">
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-start gap-3">
-                      <div className="h-12 w-12 shrink-0 rounded-2xl bg-amber-gold-soft border border-amber-gold/40 flex items-center justify-center transition-transform group-hover:scale-105">
-                        <ShelterHouseIllustration className="w-9 h-9" />
-                      </div>
+                  <div className="place-head flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-3">
+                      <Building id={shelter.locationId} urgent={hasHighUrgency}/>
                       <div>
                         <h2 className="font-display text-lg sm:text-xl font-bold text-midnight leading-snug">
                           {shelter.name}
@@ -146,14 +145,14 @@ export function SheltersPage({ surgeByShelter }: { surgeByShelter?: Map<string, 
                     </div>
                   ) : (
                     <div className="space-y-2.5">
-                      {openNeeds.slice(0, 3).map((req) => (
+                      {openNeeds.map((req) => (
                         <div
                           key={req.requestId}
-                          className="rounded-2xl bg-ivory border border-midnight/10 p-3 space-y-2"
+                          className="border-t border-midnight/15 py-2 space-y-2"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-midnight">
-                              <CategoryIllustration category={req.category} className="w-5 h-5" />
+                              <CategoryIllustration category={req.category} className="w-9 h-8" />
                               {CATEGORY_LABELS[req.category]}
                             </span>
                             <UrgencyChip

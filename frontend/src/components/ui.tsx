@@ -134,7 +134,8 @@ export function RoleBadge({
 
 export function SkeletonList({ count = 3 }: { count?: number }) {
   return (
-    <div className="grid gap-3.5">
+    <div className="grid gap-3.5" role="status" aria-label="Loading">
+      <SnowflakeIcon className="loading-flake w-8 h-8 text-pine mx-auto"/>
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}

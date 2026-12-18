@@ -1,3 +1,5 @@
+import { BlanketVan, Chalet } from '../components/illustrations/WinterNeighborhoodScene';
+import { Pine, Snowfall } from '../components/illustrations/Winter';
 import { formatCategoryQty, type Bundle } from '@blanket-run/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -10,7 +12,6 @@ import {
   CategoryIllustration,
   CheckRibbonSvg,
   ClockSvg,
-  DeliveryVanIllustration,
   DonationBoxIllustration,
   MapPinSvg,
   ShelterHouseIllustration,
@@ -27,102 +28,43 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
-const JOURNEY_STEPS = [
-  { key: 'claimed', label: 'Claimed' },
-  { key: 'destination', label: 'Destination' },
-  { key: 'picked_up', label: 'Picked up' },
-  { key: 'delivered', label: 'Delivered' },
-] as const;
-
-function getCompletedStepIndex(bundle: Bundle): number {
-  if (bundle.status === 'DELIVERED') return 3;
-  if (bundle.status === 'IN_TRANSIT') {
-    return bundle.requestId ? 2 : 0;
-  }
-  if (bundle.status === 'CLAIMED') {
-    return bundle.requestId ? 1 : 0;
-  }
-  return -1;
-}
-
-function StepIcon({ index, active }: { index: number; active: boolean }) {
-  const dim = active ? 'opacity-100 scale-100' : 'opacity-45 grayscale';
-  switch (index) {
-    case 0:
-      return <DonationBoxIllustration className={`w-7 h-7 transition-all ${dim}`} />;
-    case 1:
-      return <ShelterHouseIllustration className={`w-7 h-7 transition-all ${dim}`} />;
-    case 2:
-      return <DeliveryVanIllustration className={`w-7 h-7 transition-all ${dim}`} />;
-    default:
-      return (
-        <CheckRibbonSvg
-          className={`w-6 h-6 transition-all ${active ? 'text-pine' : 'text-midnight-muted/50'}`}
-        />
-      );
-  }
-}
-
-function DeliveryJourneyStepper({ bundle }: { bundle: Bundle }) {
-  const currentIdx = getCompletedStepIndex(bundle);
-
-  return (
-    <div className="rounded-2xl bg-ivory border border-midnight/10 p-3.5 sm:p-4">
-      <ol className="grid grid-cols-4 gap-2" aria-label="Delivery journey progress">
-        {JOURNEY_STEPS.map((step, idx) => {
-          const isDone = idx <= currentIdx;
-          const isReroutedStep = bundle.rerouteNeeded && idx === 1;
-          const isNextAction = !bundle.rerouteNeeded && idx === currentIdx + 1;
-
-          return (
-            <li key={step.key} className="flex flex-col items-center text-center gap-1.5">
-              <div
-                className={`relative h-11 w-11 rounded-2xl border-2 flex items-center justify-center transition-all duration-300 ${
-                  isReroutedStep
-                    ? 'bg-cranberry-soft border-cranberry animate-reroute-pulse'
-                    : isDone
-                      ? 'bg-pine-soft border-pine shadow-sm'
-                      : isNextAction
-                        ? 'bg-amber-gold-soft border-amber-gold'
-                        : 'bg-ivory-paper border-midnight/12'
-                }`}
-              >
-                <StepIcon index={idx} active={isDone || isNextAction || isReroutedStep} />
-              </div>
-
-              <div className="w-full h-1.5 rounded-full bg-frost overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${
-                    isReroutedStep
-                      ? 'w-full bg-cranberry'
-                      : isDone
-                        ? 'w-full bg-pine'
-                        : isNextAction
-                          ? 'w-1/2 bg-amber-gold'
-                          : 'w-0'
-                  }`}
-                />
-              </div>
-
-              <span
-                className={`text-[11px] font-bold leading-tight ${
-                  isReroutedStep
-                    ? 'text-cranberry-dark'
-                    : isDone
-                      ? 'text-midnight'
-                      : isNextAction
-                        ? 'text-amber-gold-dark'
-                        : 'text-midnight-muted/70'
-                }`}
-              >
-                {isReroutedStep ? 'Reroute!' : step.label}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
+function DeliveryJourney({bundle, diverted}: {bundle:Bundle; diverted:boolean}) {
+  const arrived = bundle.status === 'DELIVERED';
+  const reroute = bundle.rerouteNeeded;
+  const step = arrived ? 3 : bundle.status === 'IN_TRANSIT' ? 2 : bundle.requestId && !reroute ? 1 : 0;
+  const first = 'M120 166 C210 166 235 115 360 138 S490 195 600 163';
+  const end = diverted ? ' C715 80 751 127 840 151' : ' C682 139 747 196 840 151';
+  const route = reroute ? (step===2 ? first+' l58 -10' : 'M120 166Q204 166 250 132') : first+end;
+  const stopX = step===2 ? 658 : 250;
+  return <div className={`journey ${arrived?'arrived':''} ${reroute?'interrupted':''}`}>
+    <svg viewBox="0 0 960 212" aria-hidden="true">
+      <path fill="#7695b5" d="M0 73l95-51 185 83 136-65 111 65 127-69 151 44 96-45 59 30v110H0Z"/>
+      <path fill="#adcae2" d="M0 86Q180 51 434 98T960 68V200H0Z"/>
+      <path fill="#edf5fa" d="M0 107Q220 86 436 108T960 99V212H0Z"/>
+      <Pine x={21} y={126} scale={1.1}/><Pine x={193} y={120} scale={.72}/>
+      <Pine x={472} y={114} scale={.58}/><Pine x={763} y={106} scale={.81}/>
+      <Pine x={933} y={134} scale={1.12} lit={arrived}/>
+      <Chalet x={106} y={123} scale={.59}/>
+      <g className="destination"><Chalet x={851} y={115} scale={.56} variant={diverted?2:1}/></g>
+      <g fill="none" strokeLinecap="round">
+        <path d={route} stroke="#c6dce8" strokeWidth="29"/>
+        <path key={bundle.requestId??'missing'} className="trail" d={route} stroke={reroute?'#b92d43':'#336567'} strokeWidth="5" strokeDasharray="8 14"/>
+      </g>
+      {reroute && <g transform={`translate(${stopX} ${step===2?153:132})`}>
+        <circle r="21" fill="#b92d43"/><path stroke="white" strokeWidth="5" d="M-8-8l16 16M8-8l-16 16"/>
+      </g>}
+      <g className="journey-van" style={{offsetPath:`path("${first+end}")`,offsetDistance:['0%','33%','66%','100%'][step]}}>
+        <g transform="scale(.86)"><BlanketVan/></g>
+      </g>
+    </svg>
+    <Snowfall count={25}/>
+    <ol aria-label="Delivery journey" className="grid grid-cols-4">
+      {['Collection point',reroute?'New shelter needed':'Destination selected','In transit','Shelter'].map((label,i)=>
+        <li key={label} aria-current={step===i?'step':undefined} className={reroute&&i===1?'text-cranberry':i<=step?'text-pine':'text-midnight-muted'}>
+          {i<step && !(reroute&&i===1) ? '✓ ':''}{label}
+        </li>)}
+    </ol>
+  </div>;
 }
 
 export function MyDeliveriesPage() {
@@ -131,7 +73,9 @@ export function MyDeliveriesPage() {
   const queryClient = useQueryClient();
 
   const [assigningBundle, setAssigningBundle] = useState<Bundle | null>(null);
-  const [celebrationMsg, setCelebrationMsg] = useState<string | null>(null);
+  const [celebration, setCelebration] = useState<{message:string; bundle:Bundle; userId:string} | null>(null);
+  // Keep the chosen branch consistent when the active card becomes a receipt.
+  const [detours, setDetours] = useState<Set<string>>(new Set());
   const [, setClockTick] = useState(0);
 
   useEffect(() => {
@@ -144,6 +88,13 @@ export function MyDeliveriesPage() {
     queryFn: () => api.getBundles({ mine: true }),
     refetchInterval: 5_000,
   });
+
+  useEffect(() => {
+    const reroutes = bundlesQuery.data?.filter(b=>b.rerouteNeeded) ?? [];
+    if (reroutes.length) {
+      setDetours(prev=>new Set([...prev,...reroutes.map(b=>b.bundleId)]));
+    }
+  }, [bundlesQuery.data]);
 
   const locationsQuery = useQuery({
     queryKey: ['locations', 'ALL', devUserId],
@@ -191,7 +142,8 @@ export function MyDeliveriesPage() {
         ? locationMap.get(updated.targetShelterId)?.name ?? updated.targetShelterId
         : 'the shelter';
       const msg = `You delivered ${formatCategoryQty(updated.category, updated.qty)} to ${shelter}. Thank you for bringing warmth tonight!`;
-      setCelebrationMsg(msg);
+      setCelebration({message:msg,bundle:updated,userId:devUserId});
+      window.scrollTo({top:0});
       showToast(`Delivered ${formatCategoryQty(updated.category, updated.qty)}!`, 'success');
       invalidateAll();
     },
@@ -246,11 +198,14 @@ export function MyDeliveriesPage() {
       </div>
 
       {/* Subtle celebration triggered ONLY after confirmed backend 200 delivery */}
-      {celebrationMsg && (
+      {celebration && celebration.userId === devUserId && (
+        <div className="relative">
+        <DeliveryJourney key={celebration.bundle.bundleId} bundle={celebration.bundle} diverted={detours.has(celebration.bundle.bundleId)}/>
         <DeliveryCelebration
-          summary={celebrationMsg}
-          onDismiss={() => setCelebrationMsg(null)}
+          summary={celebration.message}
+          onDismiss={() => setCelebration(null)}
         />
+        </div>
       )}
 
       {bundlesQuery.error && (
@@ -261,8 +216,8 @@ export function MyDeliveriesPage() {
         <SkeletonList count={2} />
       ) : activeBundles.length === 0 ? (
         <EmptyState
-          illustration={<DeliveryVanIllustration className="w-16 h-16" />}
-          title="No active deliveries on your sleigh yet"
+          illustration={<svg viewBox="-95 -94 190 110" width="188" aria-hidden="true"><BlanketVan/></svg>}
+          title="No active deliveries yet"
           description="Browse the Pickup Board to claim a bundle of blankets or winter clothing and start a delivery run."
           action={
             <Link
@@ -288,7 +243,7 @@ export function MyDeliveriesPage() {
             return (
               <article
                 key={bundle.bundleId}
-                className={`rounded-3xl bg-ivory-paper border-2 shadow-storybook p-5 sm:p-6 space-y-5 transition-all ${
+                className={`run-card rounded-3xl bg-ivory-paper border-2 shadow-storybook p-5 sm:p-6 space-y-5 transition-all ${
                   bundle.rerouteNeeded
                     ? 'border-cranberry animate-reroute-pulse'
                     : 'border-midnight/12'
@@ -353,7 +308,7 @@ export function MyDeliveriesPage() {
                 </div>
 
                 {/* Animated 4-Stage Winter Delivery Stepper */}
-                <DeliveryJourneyStepper bundle={bundle} />
+                <DeliveryJourney bundle={bundle} diverted={detours.has(bundle.bundleId)} />
 
                 {/* Pickup -> Destination Route Cards */}
                 <div className="grid sm:grid-cols-2 gap-3 text-xs sm:text-sm">

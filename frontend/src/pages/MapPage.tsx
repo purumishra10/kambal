@@ -1,3 +1,4 @@
+import { Building } from '../components/illustrations/Building';
 import {
   CATEGORY_LABELS,
   type Location,
@@ -13,7 +14,7 @@ import {
   MapPinSvg,
   ShelterHouseIllustration,
 } from '../components/illustrations/WinterIcons';
-import { DelhiMapCanvas } from '../components/map/DelhiMapCanvas';
+import { MapPanel } from '../components/map/MapPanel';
 import { ErrorAlert, SkeletonList, SurgeBadge } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 
@@ -82,27 +83,17 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-midnight">
-            Live Winter Dispatch Map
+            Live Map
           </h1>
           <p className="text-sm text-midnight-muted mt-1">
             Explore Delhi collection hubs and night shelters with real-time stock and urgency.
           </p>
         </div>
 
-        {/* Map Legend */}
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-midnight">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-ivory-paper border border-midnight/12 px-3 py-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-pine" />
-            Collection Point
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-ivory-paper border border-midnight/12 px-3 py-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-gold" />
-            Shelter
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-cranberry-soft border border-cranberry/30 px-3 py-1.5 text-cranberry-dark">
-            <span className="h-2.5 w-2.5 rounded-full bg-cranberry" />
-            High Urgency / Surge
-          </span>
+        <div className="legend" aria-label="Map legend">
+          <span><DonationBoxIllustration/> Collection point</span>
+          <span><ShelterHouseIllustration/> Shelter</span>
+          <span><ShelterHouseIllustration/> Urgent or surge</span>
         </div>
       </div>
 
@@ -121,7 +112,7 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
           ] as const
         ).map((opt) => (
           <button
-            key={opt.id}
+            key={opt.id} aria-pressed={filter===opt.id}
             type="button"
             onClick={() => {
               setFilter(opt.id);
@@ -156,7 +147,7 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
       ) : (
         <div className="grid lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-8">
-            <DelhiMapCanvas
+            <MapPanel
               locations={filteredLocations}
               summaryByCp={summaryByCp}
               requestsByShelter={requestsByShelter}
@@ -204,11 +195,7 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
-                    {isCp ? (
-                      <DonationBoxIllustration className="w-9 h-9 shrink-0" />
-                    ) : (
-                      <ShelterHouseIllustration className="w-9 h-9 shrink-0" />
-                    )}
+                    <Building id={loc.locationId} urgent={urgent}/>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <h2 className="font-display text-sm font-bold text-midnight leading-tight">

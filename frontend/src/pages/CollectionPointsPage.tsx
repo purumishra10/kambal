@@ -1,3 +1,4 @@
+import { Building } from '../components/illustrations/Building';
 import { CATEGORIES, CATEGORY_LABELS } from '@blanket-run/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -71,7 +72,7 @@ export function CollectionPointsPage() {
           description="Reset demo seed from the Home page to populate Delhi collection hubs."
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="places grid gap-6 md:grid-cols-2">
           {(locationsQuery.data ?? []).map((cp) => {
             const summary = summaryByCp.get(cp.locationId);
             const isManaged = canManageCollectionPoint(cp.locationId);
@@ -80,18 +81,16 @@ export function CollectionPointsPage() {
               <Link
                 key={cp.locationId}
                 to={`/collection-points/${cp.locationId}`}
-                className={`group rounded-3xl bg-ivory-paper border shadow-storybook hover:shadow-storybook-hover p-5 flex flex-col justify-between gap-4 transition-all ${
+                className={`place group rounded-3xl bg-ivory-paper border shadow-storybook hover:shadow-storybook-hover p-5 flex flex-col justify-between gap-4 transition-all ${
                   isManaged
                     ? 'border-pine/50 hover:border-pine'
                     : 'border-midnight/12 hover:border-amber-gold'
                 }`}
               >
                 <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <div className="h-12 w-12 shrink-0 rounded-2xl bg-pine-soft border border-pine/20 flex items-center justify-center transition-transform group-hover:scale-105">
-                        <DonationBoxIllustration className="w-9 h-9" />
-                      </div>
+                  <div className="place-head flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <Building id={cp.locationId} />
                       <div>
                         <h2 className="font-display text-lg sm:text-xl font-bold text-midnight leading-snug">
                           {cp.name}
@@ -120,7 +119,7 @@ export function CollectionPointsPage() {
                     </span>
                   </p>
 
-                  <div className="flex flex-wrap gap-2 pt-1">
+                  <div className="shelf">
                     {CATEGORIES.map((cat) => {
                       const entry = summary?.byCategory[cat];
                       if (!entry || entry.qty === 0) return null;
@@ -129,12 +128,12 @@ export function CollectionPointsPage() {
                           key={cat}
                           className="inline-flex items-center gap-1.5 rounded-xl bg-ivory border border-midnight/10 px-2.5 py-1.5 text-xs font-medium text-midnight"
                         >
-                          <CategoryIllustration category={cat} className="w-4 h-4" />
+                          <CategoryIllustration category={cat} className="w-10 h-9" />
                           <span>
                             {CATEGORY_LABELS[cat]}: <strong>{entry.qty}</strong>
                           </span>
                           <span className="text-[11px] text-midnight-muted">
-                            ({entry.bundleCount})
+                            {entry.bundleCount} {entry.bundleCount===1?'bundle':'bundles'}
                           </span>
                         </span>
                       );
@@ -149,8 +148,8 @@ export function CollectionPointsPage() {
 
                 <div className="flex items-center justify-between pt-3 border-t border-midnight/10 text-xs sm:text-sm">
                   <span className="text-midnight-muted">
-                    Available: <strong className="text-midnight">{summary?.totalAvailableBundles ?? 0}</strong>{' '}
-                    bundles (<strong className="text-midnight">{summary?.totalAvailableQty ?? 0}</strong> items)
+                    Available <strong className="text-midnight">{summary?.totalAvailableBundles ?? 0}</strong>{' '}
+                    bundles (<strong className="text-pine text-xl">{summary?.totalAvailableQty ?? 0}</strong> items)
                   </span>
                   <span className="font-bold text-pine group-hover:text-pine-dark">
                     {isManaged ? 'Manage & Add →' : 'View bundles →'}

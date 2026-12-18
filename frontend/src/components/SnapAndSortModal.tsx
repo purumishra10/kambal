@@ -1,3 +1,4 @@
+import { useSheetFocus } from './useSheetFocus';
 import {
   CATEGORIES,
   CATEGORY_LABELS,
@@ -64,6 +65,7 @@ function SnapAndSortModal({
   const [notes, setNotes] = useState<string | null>(null);
   const [rows, setRows] = useState<EditableRow[]>([]);
 
+  const sheet = useSheetFocus();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -156,6 +158,7 @@ function SnapAndSortModal({
 
   return (
     <div
+      ref={sheet} tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="snap-sort-title"

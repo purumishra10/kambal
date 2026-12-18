@@ -1,3 +1,4 @@
+import { useSheetFocus } from './useSheetFocus';
 import { formatCategoryQty, type Bundle, type BundleMatch } from '@blanket-run/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -20,6 +21,7 @@ export function AssignSheet({
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
+  const sheet = useSheetFocus();
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -55,6 +57,7 @@ export function AssignSheet({
 
   return (
     <div
+      ref={sheet} tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="assign-sheet-title"

@@ -1,3 +1,4 @@
+import { Building } from '../illustrations/Building';
 import {
   CATEGORY_LABELS,
   type InventorySummaryItem,
@@ -21,8 +22,13 @@ function MapViewportController({
 
   useEffect(() => {
     if (selectedLocation) {
-      map.flyTo([selectedLocation.lat, selectedLocation.lng], 13, {
+      // Leave room above a selected pin for the details popup at the target zoom.
+      const zoom = 13;
+      const point = map.project([selectedLocation.lat, selectedLocation.lng], zoom);
+      const center = map.unproject(point.subtract([0, Math.min(134, map.getSize().y * .32)]), zoom);
+      map.flyTo(center, zoom, {
         duration: 0.65,
+        animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
       });
     }
   }, [selectedLocation, map]);
@@ -80,14 +86,15 @@ export function DelhiMapCanvas({
             return (
               <Marker
                 key={loc.locationId}
-                position={[loc.lat, loc.lng]}
+                title={loc.name} alt={loc.name} position={[loc.lat, loc.lng]}
                 icon={icon}
                 eventHandlers={{
                   click: () => onSelectLocation?.(loc.locationId),
                 }}
               >
-                <Popup maxWidth={260}>
+                <Popup maxHeight={245} maxWidth={260}>
                   <div className="p-3.5 space-y-2 min-w-[210px]">
+                  <Building id={loc.locationId}/>
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="inline-block rounded-full bg-pine-soft text-pine-dark text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 mb-1">
@@ -156,14 +163,15 @@ export function DelhiMapCanvas({
           return (
             <Marker
               key={loc.locationId}
-              position={[loc.lat, loc.lng]}
+              title={loc.name} alt={loc.name} position={[loc.lat, loc.lng]}
               icon={icon}
               eventHandlers={{
                 click: () => onSelectLocation?.(loc.locationId),
               }}
             >
-              <Popup maxWidth={270}>
+              <Popup maxHeight={245} maxWidth={270}>
                 <div className="p-3.5 space-y-2 min-w-[220px]">
+                  <Building id={loc.locationId}/>
                   <div>
                     <div className="flex flex-wrap items-center gap-1 mb-1">
                       <span

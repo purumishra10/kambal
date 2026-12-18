@@ -1,50 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { SnowflakeIcon } from './WinterIcons';
 
-const SNOWFLAKES = [
-  { left: '6%', size: 6, duration: 9.5, delay: 0.2 },
-  { left: '16%', size: 4, duration: 12, delay: 2.1 },
-  { left: '27%', size: 5, duration: 10.5, delay: 4.3 },
-  { left: '39%', size: 7, duration: 11.2, delay: 1.4 },
-  { left: '51%', size: 4, duration: 13.5, delay: 3.6 },
-  { left: '63%', size: 6, duration: 9.8, delay: 0.8 },
-  { left: '74%', size: 5, duration: 11.8, delay: 5.1 },
-  { left: '85%', size: 4, duration: 10.2, delay: 2.8 },
-  { left: '93%', size: 6, duration: 12.6, delay: 1.9 },
-];
+import { Snowfall } from './Winter';
 
-/** Subtle CSS-only snowfall overlay for dark winter hero & surge banners */
 export function SnowfallOverlay({ dense = false }: { dense?: boolean }) {
-  const flakes = dense
-    ? [
-        ...SNOWFLAKES,
-        { left: '12%', size: 5, duration: 10.8, delay: 5.6 },
-        { left: '45%', size: 6, duration: 9.1, delay: 4.2 },
-        { left: '68%', size: 4, duration: 11.4, delay: 6.1 },
-        { left: '88%', size: 5, duration: 8.9, delay: 3.4 },
-      ]
-    : SNOWFLAKES;
-
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden select-none"
-    >
-      {flakes.map((f, i) => (
-        <span
-          key={i}
-          className="animate-snowfall absolute -top-3 rounded-full bg-frost/80"
-          style={{
-            left: f.left,
-            width: `${f.size}px`,
-            height: `${f.size}px`,
-            animationDuration: `${f.duration}s`,
-            animationDelay: `${f.delay}s`,
-          }}
-        />
-      ))}
-    </div>
-  );
+  return <Snowfall count={dense ? 90 : 42} />;
 }
 
 /** Smooth animated numeric counter using real backend numbers */
@@ -59,8 +19,8 @@ export function AnimatedCounter({
   suffix?: string;
   className?: string;
 }) {
-  const [display, setDisplay] = useState<number>(value);
-  const displayRef = useRef<number>(value);
+  const [display, setDisplay] = useState<number>(0);
+  const displayRef = useRef<number>(0);
 
   useEffect(() => {
     if (typeof window === 'undefined') {

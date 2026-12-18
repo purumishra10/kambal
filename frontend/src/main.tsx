@@ -7,6 +7,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import 'leaflet/dist/leaflet.css';
 import './index.css';
+import './winter.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {

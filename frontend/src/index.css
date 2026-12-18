@@ -38,39 +38,6 @@
   }
 }
 
-/* Subtle paper grain background texture */
-.bg-winter-paper {
-  background-color: #fff8ed;
-  background-image:
-    radial-gradient(circle at 12% 10%, rgba(220, 236, 245, 0.55) 0%, transparent 40%),
-    radial-gradient(circle at 88% 8%, rgba(232, 174, 82, 0.14) 0%, transparent 35%);
-}
-
-.bg-winter-surge-paper {
-  background-color: #f3f8fc;
-  background-image:
-    radial-gradient(circle at 15% 8%, rgba(184, 214, 232, 0.72) 0%, transparent 45%),
-    radial-gradient(circle at 85% 6%, rgba(20, 40, 63, 0.08) 0%, transparent 42%);
-}
-
-/* Custom animations */
-@keyframes snowfall-drift {
-  0% {
-    transform: translate3d(0, -12%, 0) rotate(0deg);
-    opacity: 0;
-  }
-  12% {
-    opacity: 0.85;
-  }
-  88% {
-    opacity: 0.75;
-  }
-  100% {
-    transform: translate3d(18px, 112%, 0) rotate(180deg);
-    opacity: 0;
-  }
-}
-
 @keyframes gentle-sway {
   0%,
   100% {
@@ -175,10 +142,6 @@
   }
 }
 
-.animate-snowfall {
-  animation: snowfall-drift linear infinite;
-}
-
 .animate-gentle-sway {
   animation: gentle-sway 5.5s ease-in-out infinite;
   transform-origin: top center;
@@ -251,7 +214,6 @@
     scroll-behavior: auto;
   }
 
-  .animate-snowfall,
   .animate-gentle-sway,
   .animate-lantern,
   .animate-page-enter,

@@ -1,3 +1,5 @@
+import { Building } from '../components/illustrations/Building';
+import { KnittedPattern, AmbientGlow, Pine } from '../components/illustrations/Winter';
 import {
   CATEGORIES,
   CATEGORY_LABELS,
@@ -13,11 +15,7 @@ import {
   CategoryIllustration,
   CheckRibbonSvg,
   DeliveryVanIllustration,
-  FestiveLightsGarland,
-  PineTreeIllustration,
-  ShelterHouseIllustration,
   SnowflakeIcon,
-  StreetLampIllustration,
 } from '../components/illustrations/WinterIcons';
 import { EmptyState, ErrorAlert, formatRelativeAge, SkeletonList } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -69,7 +67,7 @@ export function ImpactPage() {
       (b.deliveredAt ?? b.updatedAt).localeCompare(a.deliveredAt ?? a.updatedAt),
     );
 
-    const maxCategoryQty = Math.max(1, ...Object.values(byCategory));
+
     const confirmedPct =
       delivered.length > 0 ? Math.round((confirmedBundles / delivered.length) * 100) : 0;
 
@@ -77,11 +75,11 @@ export function ImpactPage() {
       totalItems,
       bundlesDelivered: delivered.length,
       sheltersServed: shelters.size,
+      shelterIds: Array.from(shelters),
       activeVolunteers: volunteers.size,
       confirmedBundles,
       confirmedPct,
       byCategory,
-      maxCategoryQty,
       recentDeliveries: sortedRecent,
     };
   }, [deliveredQuery.data]);
@@ -91,32 +89,19 @@ export function ImpactPage() {
 
   return (
     <div className="space-y-6">
-      {/* Celebratory Community Winter Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-midnight text-ivory p-6 sm:p-8 shadow-storybook-hover border border-frost/15">
-        <SnowfallOverlay />
-        <div className="pointer-events-none absolute top-0 inset-x-0">
-          <FestiveLightsGarland className="w-full h-6 opacity-85" />
-        </div>
-
-        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6 pt-2">
-          <div className="space-y-2 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-gold/20 border border-amber-gold/40 px-3 py-1 text-xs font-bold text-amber-gold">
-              <SnowflakeIcon className="w-3.5 h-3.5" />
-              Community Impact Wall
-            </span>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ivory">
-              Every delivered bundle warms a winter night.
-            </h1>
-            <p className="text-sm text-frost/90 leading-relaxed">
-              Verified winter donations carried by volunteers from neighborhood hubs straight to
-              Delhi’s night shelters.
-            </p>
-          </div>
-
-          <div className="flex items-end gap-3 shrink-0 self-start md:self-center">
-            <PineTreeIllustration className="w-10 h-12" />
-            <StreetLampIllustration className="w-9 h-14" />
-            <ShelterHouseIllustration className="w-16 h-16" />
+      <section className="impact-sky">
+        <SnowfallOverlay dense/><AmbientGlow/>
+        <div className="relative">
+          <p className="village-label"><SnowflakeIcon/> Community Impact Wall <SnowflakeIcon/></p>
+          <h1>Every delivery brings warmth.</h1>
+          <p>Each glowing house marks a shelter reached by volunteers.</p>
+          <div className="served">
+            {metrics.shelterIds.map(id=><Link key={id} to={`/shelters/${id}`}>
+              <Building id={id}/>{locationMap.get(id)?.name ?? id}
+            </Link>)}
+            {!metrics.sheltersServed && <svg aria-hidden="true" width="300" viewBox="0 0 300 142">
+              <Pine x={61} y={136} scale={.68}/><Pine x={114} y={132} lit/><Pine x={198} y={136} scale={.84}/><Pine x={248} y={136} scale={.47}/>
+            </svg>}
           </div>
         </div>
       </section>
@@ -131,12 +116,12 @@ export function ImpactPage() {
         />
       )}
 
-      {isLoading ? (
+      {error && !deliveredQuery.data ? null : isLoading ? (
         <SkeletonList count={3} />
       ) : (
         <>
           {/* Live Animated Impact Counters */}
-          <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <section className="impact-totals grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div className="rounded-2xl bg-ivory-paper border border-pine/25 p-5 shadow-storybook">
               <p className="text-xs font-bold uppercase tracking-wider text-midnight-muted">
                 Items Delivered
@@ -204,40 +189,16 @@ export function ImpactPage() {
               }
             />
           ) : (
-            <div className="grid lg:grid-cols-12 gap-6">
-              {/* Category Breakdown */}
-              <section className="lg:col-span-5 rounded-3xl bg-ivory-paper border border-midnight/12 shadow-storybook p-5 space-y-4">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-midnight">
-                    Warmth Delivered by Category
-                  </h2>
-                  <p className="text-xs text-midnight-muted">
-                    Actual delivered item totals from completed bundles.
-                  </p>
-                </div>
-
-                <div className="space-y-3.5">
-                  {CATEGORIES.map((cat) => {
-                    const qty = metrics.byCategory[cat];
-                    const widthPct = qty > 0 ? Math.max(8, (qty / metrics.maxCategoryQty) * 100) : 0;
-                    return (
-                      <div key={cat} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs sm:text-sm">
-                          <span className="inline-flex items-center gap-2 font-bold text-midnight">
-                            <CategoryIllustration category={cat} className="w-6 h-6" />
-                            {CATEGORY_LABELS[cat]}
-                          </span>
-                          <span className="font-display text-base font-bold text-pine">{qty}</span>
-                        </div>
-                        <div className="h-2.5 w-full rounded-full bg-frost overflow-hidden">
-                          <div
-                            style={{ width: `${widthPct}%` }}
-                            className="h-full rounded-full bg-pine transition-all duration-700"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+            <div className="grid lg:grid-cols-12 gap-6 items-start">
+              <section className="lg:col-span-5">
+                <h2 className="text-2xl font-bold mb-4">Delivered donations</h2>
+                <div className="quilt">
+                  {CATEGORIES.map(cat=><div key={cat} data-kind={cat}>
+                    <KnittedPattern/>
+                    <CategoryIllustration category={cat} className="w-24"/>
+                    <div><AnimatedCounter value={metrics.byCategory[cat]} className="font-display block text-3xl"/>
+                    {CATEGORY_LABELS[cat]}</div>
+                  </div>)}
                 </div>
               </section>
 
@@ -265,7 +226,7 @@ export function ImpactPage() {
                       >
                         <div className="flex items-center gap-3">
                           <div className="h-11 w-11 shrink-0 rounded-xl bg-pine-soft flex items-center justify-center">
-                            <CategoryIllustration category={b.category} className="w-8 h-8" />
+                            <CategoryIllustration category={b.category} className="w-12 h-10" />
                           </div>
                           <div>
                             <p className="font-display text-base font-bold text-midnight capitalize">
@@ -303,10 +264,7 @@ export function ImpactPage() {
             </div>
           )}
 
-          <p className="text-[11px] text-midnight-muted/80 text-center">
-            Live figures computed directly from backend delivery records (<code>GET /bundles?status=DELIVERED</code>)
-            since a dedicated <code>/impact</code> summary route is not exposed on the backend API.
-          </p>
+          <p className="text-xs text-midnight-muted text-center">Totals use shelter-confirmed quantities when available and delivered quantities otherwise.</p>
         </>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { Building } from '../components/illustrations/Building';
 import {
   CATEGORIES,
   CATEGORY_LABELS,
@@ -126,9 +127,7 @@ export function CollectionPointDetailPage({
         <div className="rounded-3xl bg-ivory-paper border border-midnight/12 shadow-storybook p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-3.5">
-              <div className="h-14 w-14 shrink-0 rounded-2xl bg-pine-soft border border-pine/20 flex items-center justify-center">
-                <DonationBoxIllustration className="w-10 h-10" />
-              </div>
+              <Building id={id}/>
               <div>
                 <h1 className="font-display text-2xl sm:text-3xl font-bold text-midnight">
                   {cp.name}
