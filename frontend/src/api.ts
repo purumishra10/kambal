@@ -4,7 +4,9 @@ import {
   BundleMatchSchema,
   BundleSchema,
   HealthResponseSchema,
+  ImpactSummarySchema,
   IntakeAnalysisResultSchema,
+  IntakeUploadUrlResponseSchema,
   InvariantReportSchema,
   InventorySummaryItemSchema,
   LocationSchema,
@@ -23,8 +25,11 @@ import {
   type CreateRequestBody,
   type ErrorCode,
   type HealthResponse,
+  type ImpactSummary,
   type IntakeAnalysisResult,
   type IntakeAnalyzeBody,
+  type IntakeUploadUrlBody,
+  type IntakeUploadUrlResponse,
   type InvariantReport,
   type InventorySummaryItem,
   type Location,
@@ -33,6 +38,7 @@ import {
   type PatchRequestBody,
   type RequestStatus,
   type ResetDemoResponse,
+  type ReportStockBody,
   type ShelterRequest,
   type SurgeInfo,
   type SurgeOverrideBody,
@@ -167,6 +173,9 @@ export const api = {
   getLocation: (id: string): Promise<Location> =>
     request(`/locations/${encodeURIComponent(id)}`, { schema: LocationSchema }),
 
+  reportStock: (id: string, body: ReportStockBody): Promise<Location> =>
+    request(`/locations/${encodeURIComponent(id)}/stock`, { method: 'POST', body, schema: LocationSchema }),
+
   getInventorySummary: (): Promise<InventorySummaryItem[]> =>
     request('/inventory-summary', { schema: z.array(InventorySummaryItemSchema) }),
 
@@ -288,6 +297,16 @@ export const api = {
       body,
       schema: IntakeAnalysisResultSchema,
     }),
+
+  getIntakeUploadUrl: (body: IntakeUploadUrlBody): Promise<IntakeUploadUrlResponse> =>
+    request('/intake/upload-url', {
+      method: 'POST',
+      body,
+      schema: IntakeUploadUrlResponseSchema,
+    }),
+
+  getImpact: (): Promise<ImpactSummary> =>
+    request('/impact', { schema: ImpactSummarySchema }),
 
   runSweep: (): Promise<SweepResponse> =>
     request('/admin/sweep', { method: 'POST', schema: SweepResponseSchema }),

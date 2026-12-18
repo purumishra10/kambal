@@ -1,4 +1,4 @@
-import type { Location, SurgeInfo, WeatherRecord } from '@blanket-run/shared';
+import type { DailyLow, Location, SurgeInfo, WeatherRecord } from '@blanket-run/shared';
 import { getConfig } from './config.js';
 import { getNotifier } from './notifier.js';
 import { computeSurgeLevel } from './operations.js';
@@ -12,6 +12,7 @@ import {
 } from './repos.js';
 
 export interface ForecastReading {
+  dailyLows: DailyLow[];
   forecastMinC: number;
   forecastDate: string;
   source: string;
@@ -21,11 +22,21 @@ export interface WeatherClient {
   fetchTonightMinC(shelter: Pick<Location, 'locationId' | 'lat' | 'lng'>): Promise<ForecastReading>;
 }
 
+function delhiDate(offset = 0) {
+  return new Date(Date.now() + (5.5 + 24 * offset) * 3_600_000).toISOString().slice(0, 10);
+}
+
+function fixtureLows(base: number): DailyLow[] {
+  return [0, -2, -4, -1, 1].map((delta, i) => ({
+    date: delhiDate(i), minC: Math.round((base + delta) * 10) / 10,
+  }));
+}
+
 export class FixtureWeatherClient implements WeatherClient {
   async fetchTonightMinC(
     shelter: Pick<Location, 'locationId' | 'lat' | 'lng'>,
   ): Promise<ForecastReading> {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = delhiDate();
     // Deterministic mild-to-cool winter temperatures by location hash (9.5C - 13.5C)
     let hash = 0;
     for (let i = 0; i < shelter.locationId.length; i++) {
@@ -35,6 +46,7 @@ export class FixtureWeatherClient implements WeatherClient {
     return {
       forecastMinC,
       forecastDate: today,
+      dailyLows: fixtureLows(forecastMinC),
       source: 'fixture',
     };
   }
@@ -48,8 +60,8 @@ export class OpenMeteoClient implements WeatherClient {
     url.searchParams.set('latitude', String(shelter.lat));
     url.searchParams.set('longitude', String(shelter.lng));
     url.searchParams.set('daily', 'temperature_2m_min');
-    url.searchParams.set('timezone', 'auto');
-    url.searchParams.set('forecast_days', '1');
+    url.searchParams.set('timezone', 'Asia/Kolkata');
+    url.searchParams.set('forecast_days', '5');
 
     const res = await fetch(url.toString());
     if (!res.ok) {
@@ -58,14 +70,18 @@ export class OpenMeteoClient implements WeatherClient {
     const data = (await res.json()) as {
       daily?: { time?: string[]; temperature_2m_min?: number[] };
     };
-    const minC = data.daily?.temperature_2m_min?.[0];
-    const date = data.daily?.time?.[0] ?? new Date().toISOString().slice(0, 10);
-    if (typeof minC !== 'number') {
+    const dailyLows = (data.daily?.time ?? []).flatMap((date,i) => {
+      const minC = data.daily?.temperature_2m_min?.[i];
+      return typeof minC === 'number' && Number.isFinite(minC) ? [{ date, minC }] : [];
+    });
+    const today = dailyLows.find(day => day.date === delhiDate());
+    if (!today) {
       throw new Error('Open-Meteo response missing daily.temperature_2m_min');
     }
     return {
-      forecastMinC: minC,
-      forecastDate: date,
+      dailyLows,
+      forecastMinC: today.minC,
+      forecastDate: today.date,
       source: 'open-meteo',
     };
   }
@@ -73,6 +89,25 @@ export class OpenMeteoClient implements WeatherClient {
 
 export function getWeatherClient(): WeatherClient {
   return getConfig().weatherMode === 'live' ? new OpenMeteoClient() : new FixtureWeatherClient();
+}
+
+function forecastSeries(record?: WeatherRecord) {
+  if (!record) return [];
+  const today = delhiDate();
+  // Upgrade old demo records without extrapolating missing live forecasts.
+  const series = record.source === 'fixture' ? fixtureLows(record.forecastMinC)
+    : record.dailyLows?.slice() ?? [{ date: record.forecastDate, minC: record.forecastMinC }];
+  if (record.overrideMinC !== undefined && !series.some(day => day.date === today)) {
+    series.unshift({ date: today, minC: record.overrideMinC });
+  }
+  return series.filter(day => day.date >= today).map(day => {
+    const override = day.date === today ? record.overrideMinC : undefined;
+    const minC = override ?? day.minC;
+    return {
+      date: day.date, minC, source: override !== undefined ? 'override' : record.source,
+      level: computeSurgeLevel({ ...record, forecastMinC: minC, overrideMinC: undefined }).level,
+    };
+  });
 }
 
 export function toSurgeInfo(shelter: Location, record?: WeatherRecord): SurgeInfo {
@@ -83,6 +118,7 @@ export function toSurgeInfo(shelter: Location, record?: WeatherRecord): SurgeInf
   return {
     locationId: shelter.locationId,
     name: shelter.name,
+    dailyLows: forecastSeries(record),
     forecastMinC: effectiveMinC ?? 12,
     ...(hasOverride ? { overrideMinC: record!.overrideMinC } : {}),
     level,
@@ -107,6 +143,7 @@ export async function refreshAllShelterWeather(): Promise<SurgeInfo[]> {
       locationId: shelter.locationId,
       forecastMinC: reading.forecastMinC,
       forecastDate: reading.forecastDate,
+      dailyLows: reading.dailyLows,
       source: reading.source,
       fetchedAt: now,
       ...(existing?.overrideMinC !== undefined ? { overrideMinC: existing.overrideMinC } : {}),
@@ -158,18 +195,21 @@ export async function applySurgeOverride(
   let baseForecast = existing?.forecastMinC;
   let forecastDate = existing?.forecastDate ?? now.slice(0, 10);
   let baseSource = existing?.source ?? 'fixture';
+  let dailyLows = existing?.dailyLows;
 
   if (baseForecast === undefined) {
     const reading = await new FixtureWeatherClient().fetchTonightMinC(shelter);
     baseForecast = reading.forecastMinC;
     forecastDate = reading.forecastDate;
     baseSource = reading.source;
+    dailyLows = reading.dailyLows;
   }
 
   const nextRecord: WeatherRecord = {
     locationId,
     forecastMinC: baseForecast,
     forecastDate,
+    ...(dailyLows ? { dailyLows } : {}),
     source: baseSource,
     fetchedAt: now,
     ...(minC !== null ? { overrideMinC: minC } : {}),

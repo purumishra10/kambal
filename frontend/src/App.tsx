@@ -12,6 +12,7 @@ import {
 } from './components/SurgeBanner';
 import { CollectionPointDetailPage } from './pages/CollectionPointDetailPage';
 import { CollectionPointsPage } from './pages/CollectionPointsPage';
+import { CommandCenterPage } from './pages/CommandCenterPage';
 import { HomePage } from './pages/HomePage';
 import { ImpactPage } from './pages/ImpactPage';
 import { MapPage } from './pages/MapPage';
@@ -80,6 +81,9 @@ export function App() {
           }
         />
         <Route path="/map" element={<MapPage surgeByShelter={surgeByShelter} />} />
+        <Route path="/command-center" element={
+          <CommandCenterPage surgeByShelter={surgeByShelter} surgeQuery={surgeQuery} />
+        } />
         <Route path="/impact" element={<ImpactPage />} />
       </Route>
     </Routes>

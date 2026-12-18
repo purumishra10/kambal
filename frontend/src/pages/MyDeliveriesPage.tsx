@@ -115,6 +115,7 @@ export function MyDeliveriesPage() {
     void queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
     void queryClient.invalidateQueries({ queryKey: ['activity'] });
     void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    void queryClient.invalidateQueries({ queryKey: ['impact'] });
   };
 
   const pickupMutation = useMutation({

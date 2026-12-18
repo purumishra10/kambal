@@ -23,9 +23,9 @@ import { useAuth } from '../context/AuthContext';
 export function ImpactPage() {
   const { devUserId } = useAuth();
 
-  const deliveredQuery = useQuery({
-    queryKey: ['bundles', 'DELIVERED', 'impact', devUserId],
-    queryFn: () => api.getBundles({ status: 'DELIVERED' }),
+  const impactQuery = useQuery({
+    queryKey: ['impact', devUserId],
+    queryFn: () => api.getImpact(),
     refetchInterval: 10_000,
   });
 
@@ -40,52 +40,41 @@ export function ImpactPage() {
   );
 
   const metrics = useMemo(() => {
-    const delivered = deliveredQuery.data ?? [];
+    const impact = impactQuery.data;
     const byCategory: Record<Category, number> = {
-      BLANKET: 0,
-      JACKET: 0,
-      SWEATER: 0,
-      SOCKS: 0,
-      WOOLLEN_CAP: 0,
+      BLANKET: impact?.itemsDeliveredByCategory.BLANKET ?? 0,
+      JACKET: impact?.itemsDeliveredByCategory.JACKET ?? 0,
+      SWEATER: impact?.itemsDeliveredByCategory.SWEATER ?? 0,
+      SOCKS: impact?.itemsDeliveredByCategory.SOCKS ?? 0,
+      WOOLLEN_CAP: impact?.itemsDeliveredByCategory.WOOLLEN_CAP ?? 0,
     };
 
+    const recentDeliveries = impact?.recentDeliveries ?? [];
     const shelters = new Set<string>();
-    const volunteers = new Set<string>();
-    let totalItems = 0;
-    let confirmedBundles = 0;
-
-    for (const b of delivered) {
-      const effectiveQty = b.receivedQty ?? b.qty;
-      totalItems += effectiveQty;
-      byCategory[b.category] += effectiveQty;
-      if (b.targetShelterId) shelters.add(b.targetShelterId);
-      if (b.claimedBy) volunteers.add(b.claimedBy);
-      if (b.receivedQty !== undefined) confirmedBundles += 1;
+    for (const item of recentDeliveries) {
+      if (item.shelterId) shelters.add(item.shelterId);
     }
 
-    const sortedRecent = [...delivered].sort((a, b) =>
-      (b.deliveredAt ?? b.updatedAt).localeCompare(a.deliveredAt ?? a.updatedAt),
-    );
-
-
-    const confirmedPct =
-      delivered.length > 0 ? Math.round((confirmedBundles / delivered.length) * 100) : 0;
+    const bundlesDelivered = impact?.bundlesDelivered ?? 0;
+    const confirmedRatio = impact?.confirmedRatio ?? 0;
+    const confirmedBundles = Math.round(confirmedRatio * bundlesDelivered);
+    const confirmedPct = Math.round(confirmedRatio * 100);
 
     return {
-      totalItems,
-      bundlesDelivered: delivered.length,
-      sheltersServed: shelters.size,
+      totalItems: impact?.totalItemsDelivered ?? 0,
+      bundlesDelivered,
+      sheltersServed: impact?.sheltersServed ?? 0,
       shelterIds: Array.from(shelters),
-      activeVolunteers: volunteers.size,
+      activeVolunteers: impact?.activeVolunteers ?? 0,
       confirmedBundles,
       confirmedPct,
       byCategory,
-      recentDeliveries: sortedRecent,
+      recentDeliveries,
     };
-  }, [deliveredQuery.data]);
+  }, [impactQuery.data]);
 
-  const error = deliveredQuery.error || locationsQuery.error;
-  const isLoading = deliveredQuery.isLoading || locationsQuery.isLoading;
+  const error = impactQuery.error || locationsQuery.error;
+  const isLoading = impactQuery.isLoading || locationsQuery.isLoading;
 
   return (
     <div className="space-y-6">
@@ -110,13 +99,13 @@ export function ImpactPage() {
         <ErrorAlert
           error={error}
           onRetry={() => {
-            void deliveredQuery.refetch();
+            void impactQuery.refetch();
             void locationsQuery.refetch();
           }}
         />
       )}
 
-      {error && !deliveredQuery.data ? null : isLoading ? (
+      {error && !impactQuery.data ? null : isLoading ? (
         <SkeletonList count={3} />
       ) : (
         <>
@@ -215,9 +204,9 @@ export function ImpactPage() {
 
                 <ul className="space-y-3">
                   {metrics.recentDeliveries.slice(0, 12).map((b) => {
-                    const shelter = b.targetShelterId
-                      ? locationMap.get(b.targetShelterId)
-                      : undefined;
+                    const shelterName =
+                      b.shelterName ??
+                      (b.shelterId ? locationMap.get(b.shelterId)?.name ?? b.shelterId : 'Shelter');
                     const effectiveQty = b.receivedQty ?? b.qty;
                     return (
                       <li
@@ -235,11 +224,11 @@ export function ImpactPage() {
                             <p className="text-xs text-midnight-muted">
                               Delivered by{' '}
                               <strong className="text-midnight">
-                                {b.claimedByName || 'Volunteer'}
+                                {b.volunteerName || 'Volunteer'}
                               </strong>{' '}
                               to{' '}
                               <strong className="text-midnight">
-                                {shelter?.name ?? b.targetShelterId ?? 'Shelter'}
+                                {shelterName}
                               </strong>
                             </p>
                           </div>
@@ -253,7 +242,7 @@ export function ImpactPage() {
                             </span>
                           )}
                           <span className="text-xs text-midnight-muted">
-                            {formatRelativeAge(b.deliveredAt ?? b.updatedAt)}
+                            {formatRelativeAge(b.deliveredAt)}
                           </span>
                         </div>
                       </li>

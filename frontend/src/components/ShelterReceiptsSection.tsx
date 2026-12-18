@@ -5,7 +5,7 @@ import { api, getErrorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { CategoryIllustration, CheckRibbonSvg } from './illustrations/WinterIcons';
-import { CategoryBadge, formatRelativeAge } from './ui';
+import { CategoryBadge, ErrorAlert, formatRelativeAge } from './ui';
 
 function ConfirmDeliveryRow({
   bundle,
@@ -32,6 +32,7 @@ function ConfirmDeliveryRow({
       void queryClient.invalidateQueries({ queryKey: ['requests'] });
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       void queryClient.invalidateQueries({ queryKey: ['activity'] });
+      void queryClient.invalidateQueries({ queryKey: ['impact'] });
     },
     onError: (err) => {
       showToast(getErrorMessage(err), 'error');
@@ -120,6 +121,9 @@ export function ShelterReceiptsSection({
   const awaiting = delivered.filter((b) => b.receivedQty === undefined);
   const confirmed = delivered.filter((b) => b.receivedQty !== undefined);
 
+  if (deliveredQuery.isError) {
+    return <ErrorAlert error={deliveredQuery.error} onRetry={() => void deliveredQuery.refetch()} />;
+  }
   if (awaiting.length === 0 && confirmed.length === 0) {
     return null;
   }
@@ -149,7 +153,7 @@ export function ShelterReceiptsSection({
             Verified Receipts ({confirmed.length})
           </h3>
           <div className="grid gap-2.5 sm:grid-cols-2">
-            {confirmed.slice(0, 6).map((b) => {
+            {confirmed.map((b) => {
               const hasDiff = b.receivedQty !== b.qty;
               return (
                 <div

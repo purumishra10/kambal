@@ -197,7 +197,7 @@ function SnapAndSortModal({
 
         <div className="rounded-2xl border-2 border-dashed border-midnight/20 bg-ivory p-5 text-center space-y-3">
           <div className="flex flex-wrap items-center justify-center gap-2.5">
-            <label className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-midnight hover:bg-midnight-soft px-4 text-xs sm:text-sm font-bold text-ivory cursor-pointer transition-colors">
+            <label className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-midnight hover:bg-midnight-soft px-4 text-xs sm:text-sm font-bold text-ivory cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-amber-gold">
               <CameraSvg className="w-4 h-4 text-amber-gold" />
               <span>Upload JPEG / PNG (max 4 MB)</span>
               <input
@@ -263,13 +263,14 @@ function SnapAndSortModal({
             </div>
 
             <div className="space-y-2.5">
-              {rows.map((row) => (
+              {rows.map((row, index) => (
                 <div
                   key={row.id}
                   className="rounded-2xl border border-midnight/12 bg-ivory p-3 flex flex-wrap sm:flex-nowrap items-center gap-2.5"
                 >
                   <CategoryIllustration category={row.category} className="w-8 h-8 shrink-0" />
                   <select
+                    aria-label={`Category for bundle ${index + 1}`}
                     value={row.category}
                     onChange={(e) =>
                       updateRow(row.id, { category: e.target.value as Category })
@@ -284,6 +285,7 @@ function SnapAndSortModal({
                   </select>
 
                   <input
+                    aria-label={`Quantity for bundle ${index + 1}`}
                     type="number"
                     min={1}
                     max={200}
@@ -302,7 +304,7 @@ function SnapAndSortModal({
                     type="button"
                     onClick={() => removeRow(row.id)}
                     className="min-h-[44px] min-w-[44px] rounded-xl border border-midnight/15 bg-ivory-paper hover:bg-cranberry-soft text-midnight-muted hover:text-cranberry-dark text-xs font-bold transition-colors"
-                    aria-label="Remove row"
+                    aria-label={`Remove bundle ${index + 1}`}
                   >
                     ✕
                   </button>

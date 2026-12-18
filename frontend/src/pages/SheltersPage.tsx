@@ -54,7 +54,7 @@ export function SheltersPage({ surgeByShelter }: { surgeByShelter?: Map<string, 
           </p>
         </div>
         <Link
-          to="/map"
+          to="/map?view=SHELTER"
           className="min-h-[44px] inline-flex items-center justify-center rounded-xl border border-midnight/20 bg-ivory-paper px-4 text-sm font-bold text-midnight hover:bg-frost-light transition-colors"
         >
           View Shelters on Map →

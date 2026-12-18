@@ -8,6 +8,9 @@ import {
 } from '@blanket-run/shared';
 import { useEffect, useMemo } from 'react';
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import { divIcon } from 'leaflet';
+import type { ForecastFrame } from '../../lib/commandCenter';
+import { CommandLayer } from './CommandLayer';
 import { Link } from 'react-router-dom';
 import { createCollectionPointIcon, createShelterIcon } from './MapMarkers';
 
@@ -15,8 +18,10 @@ const DELHI_CENTER: [number, number] = [28.605, 77.214];
 
 function MapViewportController({
   selectedLocation,
+  resetOnClear,
 }: {
   selectedLocation: Location | null;
+  resetOnClear: boolean;
 }) {
   const map = useMap();
 
@@ -30,8 +35,10 @@ function MapViewportController({
         duration: 0.65,
         animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
       });
+    } else if (resetOnClear) {
+      map.setView(DELHI_CENTER, 11, { animate: false });
     }
-  }, [selectedLocation, map]);
+  }, [selectedLocation, map, resetOnClear]);
 
   return null;
 }
@@ -43,6 +50,10 @@ export function DelhiMapCanvas({
   surgeByShelter,
   selectedLocationId,
   onSelectLocation,
+  needByShelter,
+  weatherBadges = false,
+  forecast,
+  heat = false,
   heightClass = 'h-[420px]',
   interactive = true,
 }: {
@@ -52,6 +63,10 @@ export function DelhiMapCanvas({
   surgeByShelter: Map<string, SurgeInfo>;
   selectedLocationId?: string | null;
   onSelectLocation?: (locationId: string) => void;
+  needByShelter?: ReadonlyMap<string, number>;
+  weatherBadges?: boolean;
+  forecast?: ForecastFrame;
+  heat?: boolean;
   heightClass?: string;
   interactive?: boolean;
 }) {
@@ -74,10 +89,29 @@ export function DelhiMapCanvas({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <MapViewportController selectedLocation={selectedLocation} />
+        <MapViewportController selectedLocation={selectedLocation} resetOnClear={!!needByShelter} />
+        {forecast ? <CommandLayer locations={locations} readings={forecast.readings} mode="forecast" /> :
+          heat && needByShelter && <CommandLayer locations={locations} readings={needByShelter} mode="shortage" />}
 
         {locations.map((loc) => {
           const isSelected = loc.locationId === selectedLocationId;
+          if (forecast) {
+            const day = forecast.details.get(loc.locationId);
+            if (!day) return null;
+            const label = loc.name + ' · ' + day.minC + '°C';
+            return <Marker key={'forecast-' + loc.locationId} title={label} alt={label} position={[loc.lat,loc.lng]}
+              icon={divIcon({ className: 'cc-temperature', iconSize: [48,28], html: String(day.minC) + '°' })}>
+              <Popup>
+                <div className="p-3 space-y-1 text-xs">
+                  <strong className="font-display text-base">{loc.name}</strong>
+                  <div>{day.date} · Low {day.minC}°C</div>
+                  <div>{day.source === 'fixture' ? 'Demo weather' : day.source}
+                    {day.level === 'COLD_NIGHT' ? ' · Cold Night' : day.level === 'WATCH' ? ' · Watch' : ''}</div>
+                  <Link className="cc-link" to={'/shelters/' + loc.locationId}>View shelter →</Link>
+                </div>
+              </Popup>
+            </Marker>;
+          }
 
           if (loc.type === 'COLLECTION_POINT') {
             const summary = summaryByCp.get(loc.locationId);
@@ -157,6 +191,7 @@ export function DelhiMapCanvas({
           const icon = createShelterIcon({
             isHighUrgency,
             isColdNight,
+            weather: weatherBadges && surge?.level !== 'NONE' ? surge?.level : undefined,
             selected: isSelected,
           });
 

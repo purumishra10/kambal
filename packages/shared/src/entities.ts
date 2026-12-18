@@ -19,6 +19,13 @@ export const UserSchema = z.object({
 });
 export type User = z.infer<typeof UserSchema>;
 
+export const StockCountSchema = z.object({
+  onHand: z.number().int().min(0).max(1_000_000),
+  issuedLast7Days: z.number().int().min(0).max(1_000_000),
+});
+export const StockReportSchema = StockCountSchema.extend({ reportedAt: z.string().datetime() });
+export type StockReport = z.infer<typeof StockReportSchema>;
+
 export const LocationSchema = z.object({
   locationId: z.string().min(1),
   type: LocationTypeSchema,
@@ -29,6 +36,7 @@ export const LocationSchema = z.object({
   contactName: z.string().min(1),
   contactPhone: z.string().min(1),
   openHours: z.string().min(1),
+  stockReports: z.record(CategorySchema, StockReportSchema).optional(),
 });
 export type Location = z.infer<typeof LocationSchema>;
 
@@ -101,10 +109,17 @@ export const ActivitySchema = z.object({
 });
 export type Activity = z.infer<typeof ActivitySchema>;
 
+export const DailyLowSchema = z.object({
+  date: z.string().date(),
+  minC: z.number().finite(),
+});
+export type DailyLow = z.infer<typeof DailyLowSchema>;
+
 export const WeatherRecordSchema = z.object({
   locationId: z.string().min(1),
   forecastMinC: z.number(),
   forecastDate: z.string(),
+  dailyLows: z.array(DailyLowSchema).optional(),
   source: z.string(),
   fetchedAt: z.string(),
   overrideMinC: z.number().optional(),

@@ -11,7 +11,8 @@ import {
 } from '@blanket-run/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ShelterStockForm } from '../components/ShelterStockForm';
 import { api, getErrorMessage } from '../api';
 import {
   CategoryIllustration,
@@ -140,10 +141,11 @@ function EditableRequestCard({
               className="grid sm:grid-cols-3 gap-3 items-end bg-ivory p-4 rounded-2xl border border-midnight/12"
             >
               <div>
-                <label className="block text-[11px] font-bold text-midnight mb-1">
+                <label htmlFor={`target-${req.requestId}`} className="block text-[11px] font-bold text-midnight mb-1">
                   Target Qty (min {req.qtyDelivered})
                 </label>
                 <input
+                  id={`target-${req.requestId}`}
                   type="number"
                   min={req.qtyDelivered}
                   max={500}
@@ -155,8 +157,9 @@ function EditableRequestCard({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-midnight mb-1">Urgency</label>
+                <label htmlFor={`urgency-${req.requestId}`} className="block text-[11px] font-bold text-midnight mb-1">Urgency</label>
                 <select
+                  id={`urgency-${req.requestId}`}
                   value={urgency}
                   onChange={(e) => setUrgency(e.target.value as Urgency)}
                   className="w-full min-h-[44px] rounded-xl border border-midnight/20 bg-ivory-paper px-3 text-sm font-medium text-midnight"
@@ -201,6 +204,7 @@ export function ShelterDetailPage({
   renderReceiptsSection?: (shelterId: string, canManage: boolean) => React.ReactNode;
 }) {
   const { id = '' } = useParams<{ id: string }>();
+  const [params] = useSearchParams();
   const { devUserId, canManageShelter } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -308,6 +312,8 @@ export function ShelterDetailPage({
         </div>
       </div>
 
+      {canManage && shelter.type === 'SHELTER' &&
+        <ShelterStockForm key={id} shelter={shelter} open={params.get('stock') === '1'} />}
       {canManage ? (
         <section className="rounded-3xl bg-ivory-paper border-2 border-amber-gold/60 shadow-storybook p-5 sm:p-6 space-y-4">
           <div>

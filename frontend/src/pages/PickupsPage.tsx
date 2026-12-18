@@ -28,7 +28,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
-  const { devUserId, canActAsVolunteer, user } = useAuth();
+  const { devUserId, canActAsVolunteer, user, authMode } = useAuth();
   const { showToast } = useToast();
   const [claimed, setClaimed] = useState<Bundle | null>(null);
   const [unavailable, setUnavailable] = useState<Bundle | null>(null);
@@ -44,23 +44,10 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialCatParam = searchParams.get('category');
-  const validInitialCat: Category | 'ALL' =
-    initialCatParam && (CATEGORIES as readonly string[]).includes(initialCatParam)
-      ? (initialCatParam as Category)
-      : 'ALL';
-
-  const [selectedCategory, setSelectedCategory] = useState<Category | 'ALL'>(validInitialCat);
-  const [selectedCp, setSelectedCp] = useState<string>('ALL');
+  const selectedCategory = CATEGORIES.find(cat => cat === searchParams.get('category')) ?? 'ALL';
+  const selectedCp = searchParams.get('hub') || 'ALL';
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [conflictBanner, setConflictBanner] = useState<string | null>(null);
-
-  useEffect(() => {
-    const param = searchParams.get('category');
-    if (param && (CATEGORIES as readonly string[]).includes(param)) {
-      setSelectedCategory(param as Category);
-    }
-  }, [searchParams]);
 
   const bundlesQuery = useQuery({
     queryKey: ['bundles', 'AVAILABLE', devUserId],
@@ -152,14 +139,13 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
     positions.current = next;
   }, [filteredBundles]);
 
-  const handleCategoryChange = (next: Category | 'ALL') => {
-    setSelectedCategory(next);
-    if (next === 'ALL') {
-      searchParams.delete('category');
-    } else {
-      searchParams.set('category', next);
-    }
-    setSearchParams(searchParams, { replace: true });
+  const updateFilters = (category: Category | 'ALL', hub: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (category === 'ALL') next.delete('category');
+    else next.set('category', category);
+    if (hub === 'ALL') next.delete('hub');
+    else next.set('hub', hub);
+    setSearchParams(next, { replace: true, preventScrollReset: true });
   };
 
   return (
@@ -220,8 +206,9 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
 
       {user && !canActAsVolunteer && (
         <div className="rounded-2xl bg-frost-light border border-frost-deep px-4 py-3.5 text-xs sm:text-sm text-midnight">
-          Signed in as <strong>{user.name}</strong> ({user.role}). Switch to a Volunteer account in
-          the top bar to claim bundles for delivery.
+          Signed in as <strong>{user.name}</strong> ({user.role}).{' '}
+          {authMode === 'dev' ? 'Switch to a volunteer in the top bar to claim bundles.' :
+            'Sign in with a volunteer account to claim bundles.'}
         </div>
       )}
 
@@ -242,7 +229,7 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
         <div className="selector" role="group" aria-label="Filter by category">
           <i aria-hidden="true" style={{'--choice':selectedCategory==='ALL'?0:CATEGORIES.indexOf(selectedCategory)+1} as React.CSSProperties}/>
           {(['ALL',...CATEGORIES] as const).map(cat=>
-            <button key={cat} aria-pressed={cat===selectedCategory} onClick={()=>handleCategoryChange(cat)}>
+            <button key={cat} aria-pressed={cat===selectedCategory} onClick={()=>updateFilters(cat,selectedCp)}>
               {cat==='ALL'?<DonationBoxIllustration className="w-9 h-9"/>:<CategoryIllustration category={cat} className="w-12 h-10"/>}
               <span>{cat==='ALL'?'All':CATEGORY_LABELS[cat]} ({(bundlesQuery.data??[]).filter(b=>cat==='ALL'||b.category===cat).length})</span>
             </button>)}
@@ -257,7 +244,7 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
           <select
             id="filter-cp"
             value={selectedCp}
-            onChange={(e) => setSelectedCp(e.target.value)}
+            onChange={(e) => updateFilters(selectedCategory,e.target.value)}
             className="flex-1 min-h-[44px] rounded-xl border border-midnight/15 bg-ivory px-3.5 text-sm font-medium text-midnight focus:outline-none focus:ring-2 focus:ring-amber-gold"
           >
             <option value="ALL">All collection points</option>
@@ -270,10 +257,7 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
           {(selectedCategory !== 'ALL' || selectedCp !== 'ALL') && (
             <button
               type="button"
-              onClick={() => {
-                handleCategoryChange('ALL');
-                setSelectedCp('ALL');
-              }}
+              onClick={() => updateFilters('ALL', 'ALL')}
               className="min-h-[44px] rounded-xl border border-midnight/15 bg-ivory hover:bg-frost-light px-3.5 text-xs font-bold text-midnight"
             >
               Reset filters
@@ -297,10 +281,7 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
             (selectedCategory !== 'ALL' || selectedCp !== 'ALL') && (
               <button
                 type="button"
-                onClick={() => {
-                  handleCategoryChange('ALL');
-                  setSelectedCp('ALL');
-                }}
+                onClick={() => updateFilters('ALL', 'ALL')}
                 className="min-h-[44px] rounded-xl bg-midnight px-5 text-sm font-bold text-ivory hover:bg-midnight-soft"
               >
                 Show all available bundles

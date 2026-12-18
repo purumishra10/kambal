@@ -1,0 +1,532 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Blanket Run (kambal) - Serverless Winter Shelter Delivery Coordination
+
+Parameters:
+  Environment:
+    Type: String
+    Default: prod
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+  TablePrefix:
+    Type: String
+    Default: blanketrun-prod-
+  AuthMode:
+    Type: String
+    Default: cognito
+    AllowedValues:
+      - cognito
+      - dev
+  NotifierMode:
+    Type: String
+    Default: sns
+    AllowedValues:
+      - inapp
+      - sns
+  WeatherMode:
+    Type: String
+    Default: live
+    AllowedValues:
+      - fixture
+      - live
+  ColdThresholdC:
+    Type: Number
+    Default: 8
+  ClaimTtlMinutes:
+    Type: Number
+    Default: 180
+  ClassifierMode:
+    Type: String
+    Default: bedrock
+    AllowedValues:
+      - mock
+      - bedrock
+  BedrockModelId:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+  CorsOrigin:
+    Type: String
+    Default: '*'
+  WebCallbackUrl:
+    Type: String
+    Default: http://localhost:5173/
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Architectures:
+      - x86_64
+    MemorySize: 256
+    Timeout: 20
+    Environment:
+      Variables:
+        TABLE_PREFIX: !Ref TablePrefix
+        AUTH_MODE: !Ref AuthMode
+        CLAIM_TTL_MINUTES: !Ref ClaimTtlMinutes
+        NOTIFIER_MODE: !Ref NotifierMode
+        SNS_TOPIC_ARN: !Ref AlertsTopic
+        WEATHER_MODE: !Ref WeatherMode
+        COLD_THRESHOLD_C: !Ref ColdThresholdC
+        CLASSIFIER_MODE: !Ref ClassifierMode
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        INTAKE_BUCKET: !Ref IntakeBucket
+        CORS_ORIGIN: !Ref CorsOrigin
+
+Resources:
+  # ---------------- DynamoDB Tables (matching backend/src/lib/tables.ts) ----------------
+
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${TablePrefix}Users'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+
+  LocationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${TablePrefix}Locations'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: locationId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: locationId
+          KeyType: HASH
+
+  BundlesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${TablePrefix}Bundles'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: bundleId
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+        - AttributeName: collectionPointId
+          AttributeType: S
+        - AttributeName: claimedBy
+          AttributeType: S
+        - AttributeName: claimedAt
+          AttributeType: S
+        - AttributeName: requestId
+          AttributeType: S
+        - AttributeName: assignedAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: bundleId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: byStatus
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: byCollectionPoint
+          KeySchema:
+            - AttributeName: collectionPointId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: byClaimant
+          KeySchema:
+            - AttributeName: claimedBy
+              KeyType: HASH
+            - AttributeName: claimedAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: byRequest
+          KeySchema:
+            - AttributeName: requestId
+              KeyType: HASH
+            - AttributeName: assignedAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  RequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${TablePrefix}Requests'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: requestId
+          AttributeType: S
+        - AttributeName: shelterId
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: requestId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: byShelter
+          KeySchema:
+            - AttributeName: shelterId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: byStatus
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  NotificationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${TablePrefix}Notifications'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  ActivityTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${TablePrefix}Activity'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  WeatherTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${TablePrefix}Weather'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: locationId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: locationId
+          KeyType: HASH
+
+  # ---------------- Cognito User Pool & Groups ----------------
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub 'blanketrun-${Environment}-users'
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Schema:
+        - Name: name
+          Required: false
+          Mutable: true
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: true
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub 'blanketrun-${Environment}-web'
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows:
+        - code
+      AllowedOAuthScopes:
+        - openid
+        - email
+        - profile
+      SupportedIdentityProviders:
+        - COGNITO
+      CallbackURLs:
+        - !Ref WebCallbackUrl
+      LogoutURLs:
+        - !Ref WebCallbackUrl
+
+  AdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: ADMIN
+      UserPoolId: !Ref UserPool
+      Precedence: 1
+
+  ShelterCoordGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: SHELTER_COORD
+      UserPoolId: !Ref UserPool
+      Precedence: 2
+
+  CollectionAdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: COLLECTION_ADMIN
+      UserPoolId: !Ref UserPool
+      Precedence: 3
+
+  VolunteerGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: VOLUNTEER
+      UserPoolId: !Ref UserPool
+      Precedence: 4
+
+  # ---------------- SNS Alerts & S3 Snap-and-Sort Intake ----------------
+
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub 'blanketrun-${Environment}-alerts'
+
+  IntakeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - '*'
+            AllowedMethods:
+              - PUT
+              - GET
+            AllowedOrigins:
+              - !Ref CorsOrigin
+            MaxAge: 3600
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireIntakePhotosAfter1Day
+            Status: Enabled
+            Prefix: intake/
+            ExpirationInDays: 1
+
+  # ---------------- HTTP API Gateway ----------------
+
+  BlanketRunHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref CorsOrigin
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - x-dev-user
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - DELETE
+          - OPTIONS
+      Auth:
+        DefaultAuthorizer: CognitoJwtAuthorizer
+        Authorizers:
+          CognitoJwtAuthorizer:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}'
+              audience:
+                - !Ref UserPoolClient
+
+  # ---------------- Lambda Functions ----------------
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/handlers/api.handler
+      Timeout: 30
+      MemorySize: 512
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref LocationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BundlesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RequestsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NotificationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ActivityTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref WeatherTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertsTopic.TopicName
+        - S3CrudPolicy:
+            BucketName: !Ref IntakeBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: '*'
+      Events:
+        HealthGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        SurgeGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /surge
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        ProxyAny:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /{proxy+}
+            Method: ANY
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: esm
+        Minify: true
+        Sourcemap: true
+        Target: node20
+        OutExtension:
+          - .js=.mjs
+        EntryPoints:
+          - src/handlers/api.ts
+
+  SweeperFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/handlers/sweeper.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BundlesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RequestsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NotificationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ActivityTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertsTopic.TopicName
+      Events:
+        SweepSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(15 minutes)
+            Description: Release expired volunteer claims every 15 minutes
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: esm
+        Minify: true
+        Sourcemap: true
+        Target: node20
+        OutExtension:
+          - .js=.mjs
+        EntryPoints:
+          - src/handlers/sweeper.ts
+
+  WeatherFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/handlers/weather.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref LocationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref WeatherTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NotificationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ActivityTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertsTopic.TopicName
+      Events:
+        WeatherSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(3 hours)
+            Description: Refresh shelter winter forecasts and Cold-Night Surge status every 3 hours
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: esm
+        Minify: true
+        Sourcemap: true
+        Target: node20
+        OutExtension:
+          - .js=.mjs
+        EntryPoints:
+          - src/handlers/weather.ts
+
+Outputs:
+  ApiUrl:
+    Description: HTTP API base URL (set as VITE_API_URL in Amplify)
+    Value: !Sub 'https://${BlanketRunHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  UserPoolId:
+    Description: Cognito User Pool ID (set as VITE_COGNITO_USER_POOL_ID)
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Description: Cognito User Pool SPA Client ID (set as VITE_COGNITO_CLIENT_ID)
+    Value: !Ref UserPoolClient
+  IntakeBucketName:
+    Description: S3 bucket for Snap & Sort intake uploads
+    Value: !Ref IntakeBucket
+  AlertsTopicArn:
+    Description: SNS topic ARN for Blanket Run alerts
+    Value: !Ref AlertsTopic

@@ -1,7 +1,14 @@
 import type { Role, User } from '@blanket-run/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { createContext, useContext, useState } from 'react';
-import { api, getActiveDevUser, setActiveDevUser } from '../api';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { api, getActiveDevUser, setActiveDevUser, setBearerTokenGetter } from '../api';
+import {
+  completeCognitoCallbackIfPresent,
+  getCognitoIdToken,
+  isCognitoConfigured,
+  signOutCognito,
+  startCognitoSignIn,
+} from '../lib/cognitoAuth';
 
 export interface PresetDevUser {
   userId: string;
@@ -29,6 +36,8 @@ interface AuthContextValue {
   canManageCollectionPoint: (locationId: string) => boolean;
   canManageShelter: (locationId: string) => boolean;
   canActAsVolunteer: boolean;
+  signIn: () => Promise<void>;
+  signOut: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -36,17 +45,60 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const authMode = import.meta.env.VITE_AUTH_MODE === 'cognito' ? 'cognito' : 'dev';
   const [devUserId, setDevUserIdState] = useState<string>(() => getActiveDevUser());
+  const [cognitoReady, setCognitoReady] = useState<boolean>(authMode === 'dev');
+  const [hasCognitoToken, setHasCognitoToken] = useState<boolean>(false);
   const queryClient = useQueryClient();
 
+  useEffect(() => {
+    if (authMode !== 'cognito') return;
+    setBearerTokenGetter(getCognitoIdToken);
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        await completeCognitoCallbackIfPresent();
+        const token = await getCognitoIdToken();
+        if (!cancelled) {
+          setHasCognitoToken(Boolean(token));
+          setCognitoReady(true);
+        }
+      } catch {
+        if (!cancelled) {
+          setHasCognitoToken(false);
+          setCognitoReady(true);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authMode]);
+
   const meQuery = useQuery({
-    queryKey: ['me', devUserId],
+    queryKey: ['me', authMode === 'dev' ? devUserId : 'cognito'],
     queryFn: () => api.getMe(),
+    enabled: authMode === 'dev' || (cognitoReady && hasCognitoToken),
   });
 
   const handleSetDevUser = (nextId: string) => {
     setActiveDevUser(nextId);
     setDevUserIdState(nextId);
     void queryClient.invalidateQueries();
+  };
+
+  const signIn = async () => {
+    if (authMode === 'cognito' && isCognitoConfigured()) {
+      await startCognitoSignIn();
+    }
+  };
+
+  const signOut = () => {
+    if (authMode === 'cognito') {
+      setHasCognitoToken(false);
+      void queryClient.clear();
+      signOutCognito();
+    }
   };
 
   const user = meQuery.data ?? null;
@@ -74,10 +126,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         devUserId,
         setDevUserId: handleSetDevUser,
         user,
-        isLoading: meQuery.isLoading,
+        isLoading: !cognitoReady || meQuery.isLoading,
         canManageCollectionPoint,
         canManageShelter,
         canActAsVolunteer,
+        signIn,
+        signOut,
       }}
     >
       {children}

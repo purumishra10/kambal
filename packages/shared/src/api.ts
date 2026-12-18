@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DailyLowSchema, StockCountSchema } from './entities.js';
 import {
   BundleStatusSchema,
   CategorySchema,
@@ -15,6 +16,12 @@ export const LocationsQuerySchema = z.object({
   type: LocationTypeSchema.optional(),
 });
 export type LocationsQuery = z.infer<typeof LocationsQuerySchema>;
+
+export const ReportStockBodySchema = StockCountSchema.extend({
+  category: CategorySchema,
+  previousReport: z.string().datetime().nullable(),
+}).strict();
+export type ReportStockBody = z.infer<typeof ReportStockBodySchema>;
 
 export const BundlesQuerySchema = z.object({
   status: BundleStatusSchema.optional(),
@@ -94,6 +101,19 @@ export const IntakeAnalyzeBodySchema = z
     message: 'Either imageBase64 or s3Key is required',
   });
 export type IntakeAnalyzeBody = z.infer<typeof IntakeAnalyzeBodySchema>;
+
+export const IntakeUploadUrlBodySchema = z.object({
+  contentType: z.enum(['image/jpeg', 'image/png']),
+  fileSizeBytes: z.number().int().min(1).max(4 * 1024 * 1024).optional(),
+});
+export type IntakeUploadUrlBody = z.infer<typeof IntakeUploadUrlBodySchema>;
+
+export const IntakeUploadUrlResponseSchema = z.object({
+  uploadUrl: z.string().url(),
+  s3Key: z.string().min(1),
+  expiresInSeconds: z.number().int().positive(),
+});
+export type IntakeUploadUrlResponse = z.infer<typeof IntakeUploadUrlResponseSchema>;
 
 // ---- Responses ----
 
@@ -176,6 +196,10 @@ export const ResetDemoResponseSchema = z.object({
 export type ResetDemoResponse = z.infer<typeof ResetDemoResponseSchema>;
 
 export const SurgeInfoSchema = z.object({
+  dailyLows: z.array(DailyLowSchema.extend({
+    level: SurgeLevelSchema,
+    source: z.string(),
+  })).optional(),
   locationId: z.string().min(1),
   name: z.string(),
   forecastMinC: z.number(),

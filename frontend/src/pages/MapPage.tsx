@@ -7,14 +7,14 @@ import {
 } from '@blanket-run/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import {
   DonationBoxIllustration,
   MapPinSvg,
   ShelterHouseIllustration,
 } from '../components/illustrations/WinterIcons';
-import { MapPanel } from '../components/map/MapPanel';
+import { NeighborhoodMap } from '../components/map/MapPanel';
 import { ErrorAlert, SkeletonList, SurgeBadge } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 
@@ -22,7 +22,10 @@ type MapFilter = 'ALL' | 'COLLECTION_POINT' | 'SHELTER' | 'URGENT';
 
 export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeInfo> }) {
   const { devUserId } = useAuth();
-  const [filter, setFilter] = useState<MapFilter>('ALL');
+  const [params, setParams] = useSearchParams();
+  const heat = params.get('layer') !== 'pins';
+  const view = params.get('view');
+  const filter: MapFilter = view === 'SHELTER' || view === 'COLLECTION_POINT' || view === 'URGENT' ? view : 'ALL';
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
 
   const locationsQuery = useQuery({
@@ -115,7 +118,10 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
             key={opt.id} aria-pressed={filter===opt.id}
             type="button"
             onClick={() => {
-              setFilter(opt.id);
+              const next = new URLSearchParams(params);
+              if (opt.id === 'ALL') next.delete('view');
+              else next.set('view', opt.id);
+              setParams(next, { replace: true, preventScrollReset: true });
               setSelectedLocationId(null);
             }}
             className={`min-h-[44px] rounded-xl px-4 text-xs sm:text-sm font-bold transition-all ${
@@ -147,7 +153,16 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
       ) : (
         <div className="grid lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-8">
-            <MapPanel
+            <NeighborhoodMap
+              heat={heat}
+              onToggle={() => {
+                const next = new URLSearchParams(params);
+                if (heat) next.set('layer', 'pins');
+                else next.delete('layer');
+                setParams(next, { replace: true, preventScrollReset: true });
+              }}
+              loading={openRequestsQuery.isPending}
+              failed={openRequestsQuery.isError}
               locations={filteredLocations}
               summaryByCp={summaryByCp}
               requestsByShelter={requestsByShelter}
@@ -177,16 +192,7 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
               return (
                 <div
                   key={loc.locationId}
-                  onClick={() => setSelectedLocationId(loc.locationId)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSelectedLocationId(loc.locationId);
-                    }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  className={`rounded-2xl border p-3.5 cursor-pointer transition-all space-y-2 ${
+                  className={`relative rounded-2xl border p-3.5 transition-all space-y-2 ${
                     isSelected
                       ? 'bg-ivory border-amber-gold shadow-storybook-hover ring-2 ring-amber-gold/40'
                       : urgent
@@ -199,7 +205,15 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <h2 className="font-display text-sm font-bold text-midnight leading-tight">
-                          {loc.name}
+                          <button
+                            type="button"
+                            className="text-left after:absolute after:inset-0 after:rounded-2xl"
+                            onClick={() => setSelectedLocationId(loc.locationId)}
+                            aria-label={`Focus map on ${loc.name}`}
+                            aria-pressed={isSelected}
+                          >
+                            {loc.name}
+                          </button>
                         </h2>
                         {surge && (
                           <SurgeBadge
@@ -242,8 +256,8 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
                   <div className="pt-1 flex justify-end">
                     <Link
                       to={isCp ? `/collection-points/${loc.locationId}` : `/shelters/${loc.locationId}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="min-h-[36px] inline-flex items-center rounded-lg bg-frost-light hover:bg-frost px-3 text-xs font-bold text-midnight transition-colors"
+                      aria-label={`Open ${isCp ? 'hub' : 'shelter'} · ${loc.name}`}
+                      className="relative z-10 min-h-[44px] inline-flex items-center rounded-lg bg-frost-light hover:bg-frost px-3 text-xs font-bold text-midnight transition-colors"
                     >
                       {isCp ? 'Open Hub →' : 'Open Shelter →'}
                     </Link>

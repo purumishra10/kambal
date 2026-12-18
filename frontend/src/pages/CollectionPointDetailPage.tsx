@@ -144,10 +144,16 @@ export function CollectionPointDetailPage({
             </span>
           </div>
 
-          <p className="text-xs text-midnight-muted">
-            Hub Coordinator: <strong className="text-midnight">{cp.contactName}</strong> ·{' '}
-            {cp.contactPhone}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs">
+            <p className="text-midnight-muted">
+              Hub Coordinator: <strong className="text-midnight">{cp.contactName}</strong> ·{' '}
+              {cp.contactPhone}
+            </p>
+            <Link className="inline-flex items-center min-h-[44px] font-bold text-pine hover:underline"
+              to={`/pickups?hub=${encodeURIComponent(cp.locationId)}`}>
+              View pickups at this hub →
+            </Link>
+          </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1">
             {CATEGORIES.map((cat) => {

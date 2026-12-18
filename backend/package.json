@@ -13,11 +13,17 @@
     "sweep": "node ../node_modules/tsx/dist/cli.mjs scripts/sweep.ts",
     "weather": "node ../node_modules/tsx/dist/cli.mjs scripts/weather.ts",
     "invariants": "node ../node_modules/tsx/dist/cli.mjs scripts/verify-invariants.ts",
+    "user:create": "node ../node_modules/tsx/dist/cli.mjs scripts/create-user.ts",
     "typecheck": "node ../node_modules/typescript/bin/tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1193.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.1193.0",
     "@aws-sdk/client-dynamodb": "^3.716.0",
+    "@aws-sdk/client-s3": "^3.1193.0",
+    "@aws-sdk/client-sns": "^3.1193.0",
     "@aws-sdk/lib-dynamodb": "^3.716.0",
+    "@aws-sdk/s3-request-presigner": "^3.1193.0",
     "@blanket-run/shared": "*",
     "express": "^4.21.2",
     "ulid": "^2.3.0",

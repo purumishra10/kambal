@@ -22,7 +22,7 @@ import {
   SnowflakeIcon,
 } from '../components/illustrations/WinterIcons';
 import { WinterNeighborhoodScene } from '../components/illustrations/WinterNeighborhoodScene';
-import { MapPanel } from '../components/map/MapPanel';
+import { NeighborhoodMap } from '../components/map/MapPanel';
 import { RequestProgressBar } from '../components/RequestProgressBar';
 import {
   EmptyState,
@@ -35,6 +35,7 @@ import {
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { canViewCommandCenter } from '../lib/commandCenter';
 
 export function HomePage({
   surgeList,
@@ -44,6 +45,7 @@ export function HomePage({
   adminExtraControls?: React.ReactNode;
 }) {
   const { devUserId, user, authMode } = useAuth();
+  const [heat, setHeat] = React.useState(true);
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -326,12 +328,12 @@ export function HomePage({
         </Link>
 
         <Link
-          to="/my"
+          to={canViewCommandCenter(user?.role) ? '/command-center' : '/my'}
           className="group rounded-2xl bg-ivory-paper border border-midnight/10 p-4 sm:p-5 shadow-storybook hover:shadow-storybook-hover hover:border-pine/40 transition-all"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-midnight-muted">
-              Active Deliveries
+              Citywide Active Deliveries
             </span>
             <DeliveryVanIllustration className="w-9 h-9 transition-transform group-hover:-translate-y-0.5" />
           </div>
@@ -340,7 +342,7 @@ export function HomePage({
           </p>
           <p className="text-xs text-midnight-muted mt-1">
             {inTransitBundlesQuery.data?.length ?? 0} in transit · {claimedBundlesQuery.data?.length ?? 0}{' '}
-            claimed
+            claimed · {canViewCommandCenter(user?.role) ? 'Command Center' : 'View mine'} →
           </p>
         </Link>
 
@@ -422,12 +424,12 @@ export function HomePage({
                 Live Winter Neighborhood Map
               </h2>
               <p className="text-xs text-midnight-muted">
-                Pine pins show donation hubs; amber and cranberry pins show shelters.
+                {heat ? 'Darker shades show more unmet needs.' : 'House pins mark shelters.'} Green pins mark donation hubs.
               </p>
             </div>
             <Link
-              to="/map"
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-midnight hover:bg-midnight-soft text-ivory text-xs font-bold px-3.5 transition-colors"
+              to={heat ? '/map' : '/map?layer=pins'}
+              className="min-h-[44px] shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-midnight hover:bg-midnight-soft text-ivory text-xs font-bold px-3.5 transition-colors"
             >
               <RouteCompassSvg className="w-4 h-4 text-amber-gold" />
               <span>Full Map →</span>
@@ -437,12 +439,16 @@ export function HomePage({
           {locationsQuery.isLoading ? (
             <div className="h-[310px] rounded-2xl bg-frost/60 animate-pulse border border-midnight/10" />
           ) : (
-            <MapPanel
+            <NeighborhoodMap
+              heat={heat}
+              onToggle={() => setHeat(value => !value)}
+              loading={openRequestsQuery.isPending}
+              failed={openRequestsQuery.isError}
               locations={allLocations}
               summaryByCp={summaryByCp}
               requestsByShelter={requestsByShelter}
               surgeByShelter={surgeMap}
-              heightClass="h-[310px]"
+              heightClass="h-[350px] sm:h-[310px]"
               interactive={false}
             />
           )}
@@ -459,7 +465,7 @@ export function HomePage({
             </Link>
           </div>
 
-          <div className="rounded-2xl bg-ivory-paper border border-midnight/10 shadow-storybook p-4 h-[310px] overflow-y-auto">
+          <div className="rounded-2xl bg-ivory-paper border border-midnight/10 shadow-storybook p-4 h-[310px] lg:h-[358px] overflow-y-auto">
             {(activityQuery.data ?? []).length === 0 ? (
               <p className="text-xs text-midnight-muted py-12 text-center">
                 No dispatch activity logged yet.
