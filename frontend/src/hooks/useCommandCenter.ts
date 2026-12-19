@@ -1,3 +1,4 @@
+import { useCity } from '../context/CityContext';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { SurgeInfo } from '@blanket-run/shared';
@@ -10,32 +11,33 @@ export type WeatherProps = {
 };
 
 export function useCommandCenter(scope: string, { surgeByShelter, surgeQuery }: WeatherProps) {
+  const { city } = useCity();
   const locations = useQuery({
-    queryKey: ['locations', 'ALL', scope], queryFn: () => api.getLocations(),
+    queryKey: ['locations', 'ALL', scope, city], queryFn: () => api.getLocations(city),
     refetchInterval: 30_000,
   });
   const requests = useQuery({
-    queryKey: ['requests', 'OPEN', scope], queryFn: () => api.getRequests({ status: 'OPEN' }),
+    queryKey: ['requests', 'OPEN', scope, city], queryFn: () => api.getRequests({ status: 'OPEN' }, city),
     refetchInterval: 15_000,
   });
   const inventory = useQuery({
-    queryKey: ['inventory-summary', scope], queryFn: () => api.getInventorySummary(),
+    queryKey: ['inventory-summary', scope, city], queryFn: () => api.getInventorySummary(city),
     refetchInterval: 15_000,
   });
   const claimed = useQuery({
-    queryKey: ['bundles', 'CLAIMED', scope], queryFn: () => api.getBundles({ status: 'CLAIMED' }),
+    queryKey: ['bundles', 'CLAIMED', scope, city], queryFn: () => api.getBundles({ status: 'CLAIMED' }, city),
     refetchInterval: 15_000,
   });
   const transit = useQuery({
-    queryKey: ['bundles', 'IN_TRANSIT', scope], queryFn: () => api.getBundles({ status: 'IN_TRANSIT' }),
+    queryKey: ['bundles', 'IN_TRANSIT', scope, city], queryFn: () => api.getBundles({ status: 'IN_TRANSIT' }, city),
     refetchInterval: 15_000,
   });
   const activity = useQuery({
-    queryKey: ['activity', scope], queryFn: () => api.getActivity(8),
+    queryKey: ['activity', scope, city], queryFn: () => api.getActivity(8, city),
     refetchInterval: 15_000,
   });
   const impact = useQuery({
-    queryKey: ['impact', scope], queryFn: () => api.getImpact(),
+    queryKey: ['impact', scope, city], queryFn: () => api.getImpact(city),
     refetchInterval: 10_000,
   });
 
@@ -72,7 +74,7 @@ export function useCommandCenter(scope: string, { surgeByShelter, surgeQuery }: 
   }
   return {
     sources, surgeByShelter, places, needs, dispatch, ledger, unassigned, forecasts, atRisk,
-    summary: requests.isError && !requests.data ? 'Shelter reports are unavailable.' : briefing(needs, ledger, places),
+    summary: requests.isError && !requests.data ? 'Shelter reports are unavailable.' : briefing(needs, ledger, places, city),
     updated, failures, stale, refreshing, refresh,
   };
 }

@@ -1,4 +1,4 @@
-import { SurgeOverrideBodySchema } from '@blanket-run/shared';
+import { CityQuerySchema, SurgeOverrideBodySchema } from '@blanket-run/shared';
 import { getUser, requireRoles } from '../lib/auth.js';
 import { notFoundError } from '../lib/errors.js';
 import { getLocationById } from '../lib/repos.js';
@@ -6,8 +6,8 @@ import type { Router } from '../lib/router.js';
 import { applySurgeOverride, getSurgeList } from '../lib/weather.js';
 
 export function registerSurgeRoutes(router: Router): void {
-  router.get('/surge', async () => {
-    return getSurgeList();
+  router.get('/surge', async ({ query }) => {
+    return getSurgeList(CityQuerySchema.parse(query).city);
   });
 
   router.post('/admin/surge/override', async (ctx) => {

@@ -1,5 +1,6 @@
 import {
   CATEGORIES,
+  cityOf, CityQuerySchema,
   type Category,
   type ImpactDeliveryItem,
   type ImpactSummary,
@@ -9,14 +10,16 @@ import { listLocations, queryBundlesByStatus } from '../lib/repos.js';
 import type { Router } from '../lib/router.js';
 
 export function registerImpactRoutes(router: Router): void {
-  router.get('/impact', async ({ event }) => {
+  router.get('/impact', async ({ event, query }) => {
     await getUser(event);
 
-    const [deliveredBundles, shelters] = await Promise.all([
+    const { city } = CityQuerySchema.parse(query);
+    const [deliveries, shelters] = await Promise.all([
       queryBundlesByStatus('DELIVERED'),
-      listLocations('SHELTER'),
+      listLocations('SHELTER', city),
     ]);
 
+    const deliveredBundles = city ? deliveries.filter(bundle => cityOf(bundle) === city) : deliveries;
     const shelterNameById = new Map(shelters.map((s) => [s.locationId, s.name]));
 
     const itemsDeliveredByCategory: Record<Category, number> = {

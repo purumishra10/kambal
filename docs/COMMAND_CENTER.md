@@ -1,13 +1,15 @@
-# Winter Crisis Command Center
+# Kambal · Winter Crisis Command Center
 
 Open [Command Center](http://localhost:5173/command-center) in the local app as Root, Sunita or Meera. The menu is available to system admins, shelter coordinators and collection admins. Volunteer accounts return to Home.
+
+Use the sidebar to switch between Delhi and Hyderabad. The map, briefing, activity, weather, queues, coverage and inventory follow the selected city. In Hyderabad use Fatima for Sahara Night Home, Kiran for Sneha Shelter or Ananya for Begumpet Point. Open **Live Delivery** to monitor active trips. See the [rerouting walkthrough](../PROJECT_OVERVIEW.md#try-a-live-reroute-in-hyderabad).
 
 ## Map and timeline
 
 - **Shortages** shows the concentration of reported open items. Nearby shelters contribute to a shared gradient. Dark red means at least 45 weighted open items in the immediate area. The layer uses the selected category, urgency and Cold Night filters. Select a shelter for its exact counts and links to matching stock.
 - **Pins only** keeps the current selection and removes the gradient.
 - **Temperature** shows forecast lows across reporting shelters. Choose a dated button to change the day. Between shelters, the map estimates temperatures from nearby readings. Open **Forecast by shelter** to read the individual values. Future dates only change the map. Current urgency and dispatch priorities stay tied to today's reports.
-- The local fixture mode shows a labelled five-day demo forecast. In live mode the weather refresh job requests five days of Delhi-local minima from Open-Meteo. Run `npm.cmd run weather` with `WEATHER_MODE=live` in a configured environment to update the records. Missing days stay blank. A manual override affects today's reading.
+- The local fixture mode shows a labelled five-day demo forecast. In live mode the weather refresh job requests five days of local minima for each shelter from Open-Meteo. Run `npm.cmd run weather` with `WEATHER_MODE=live` in a configured environment to update the records. Missing days stay blank. A manual override affects today's reading.
 
 ## Dispatch and stock
 

@@ -1,3 +1,5 @@
+import { cityOf } from '@blanket-run/shared';
+import { hyderabad } from './seed-data.js';
 import type { Bundle, Location, ShelterRequest, User } from '@blanket-run/shared';
 import { ulid } from 'ulid';
 import {
@@ -161,7 +163,7 @@ export async function loadDemoFixtures(opts?: { wipeFirst?: boolean }): Promise<
     { userId: 'root', name: 'Root', role: 'ADMIN', locationIds: [], createdAt: now },
   ];
 
-  const bundleSeeds: Array<Pick<Bundle, 'collectionPointId' | 'category' | 'qty' | 'note'>> = [
+  const bundleSeeds: Array<Pick<Bundle, 'collectionPointId' | 'category' | 'qty' | 'note'> & { createdBy?: string }> = [
     {
       collectionPointId: 'cp-karol-bagh',
       category: 'BLANKET',
@@ -309,6 +311,12 @@ export async function loadDemoFixtures(opts?: { wipeFirst?: boolean }): Promise<
     },
   ];
 
+  locations.push(...hyderabad.locations);
+  users.push(...hyderabad.users.map(u => ({ ...u, createdAt: now })));
+  bundleSeeds.push(...hyderabad.bundles);
+  requestSeeds.push(...hyderabad.requests);
+  const cities = new Map(locations.map(loc => [loc.locationId, cityOf(loc)]));
+
   await Promise.all(locations.map((l) => putLocation(l)));
   await Promise.all(users.map((u) => putUser(u)));
 
@@ -316,6 +324,7 @@ export async function loadDemoFixtures(opts?: { wipeFirst?: boolean }): Promise<
     const seed = bundleSeeds[i]!;
     const ts = new Date(Date.now() - (bundleSeeds.length - i) * 60_000).toISOString();
     await putBundle({
+      city: cities.get(seed.collectionPointId),
       bundleId: ulid(),
       collectionPointId: seed.collectionPointId,
       category: seed.category,
@@ -323,7 +332,7 @@ export async function loadDemoFixtures(opts?: { wipeFirst?: boolean }): Promise<
       note: seed.note,
       status: 'AVAILABLE',
       rerouteNeeded: false,
-      createdBy: seed.collectionPointId === 'cp-saket' ? 'dev' : 'meera',
+      createdBy: seed.createdBy ?? (seed.collectionPointId === 'cp-saket' ? 'dev' : 'meera'),
       createdAt: ts,
       updatedAt: ts,
     });
@@ -333,6 +342,7 @@ export async function loadDemoFixtures(opts?: { wipeFirst?: boolean }): Promise<
     const seed = requestSeeds[i]!;
     const ts = new Date(Date.now() - (requestSeeds.length - i) * 45_000).toISOString();
     await putRequest({
+      city: cities.get(seed.shelterId),
       requestId: ulid(),
       shelterId: seed.shelterId,
       category: seed.category,
@@ -350,11 +360,11 @@ export async function loadDemoFixtures(opts?: { wipeFirst?: boolean }): Promise<
 
   await refreshAllShelterWeather();
 
-  await writeActivity({
-    type: 'DEMO_RESET',
+  for (const city of new Set(cities.values())) await writeActivity({
+    city, type: 'DEMO_RESET',
     actorId: 'root',
     actorName: 'Root',
-    summary: 'Demo data initialized across Delhi collection points and night shelters',
+    summary: 'Demo data initialized across ' + city + ' collection points and night shelters',
   });
 
   return {

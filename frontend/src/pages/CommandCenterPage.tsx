@@ -13,7 +13,7 @@ import { allNeeds, canViewCommandCenter, type Filters } from '../lib/commandCent
 export function CommandCenterPage(props: WeatherProps) {
   const { authMode, devUserId, user, isLoading, signIn } = useAuth();
   if (isLoading) return <SkeletonList />;
-  if (!user && authMode === 'cognito') return <button className="min-h-[44px]" onClick={() => void signIn()}>Sign in to Blanket Run</button>;
+  if (!user && authMode === 'cognito') return <button className="min-h-[44px]" onClick={() => void signIn()}>Sign in to Kambal</button>;
   if (!user || !canViewCommandCenter(user.role)) return <Navigate to="/" replace />;
   const scope = authMode === 'dev' ? devUserId : 'cognito:' + user.userId;
   return <Dashboard key={scope} scope={scope} {...props} />;

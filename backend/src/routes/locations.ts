@@ -1,4 +1,4 @@
-import { LocationsQuerySchema, ReportStockBodySchema } from '@blanket-run/shared';
+import { CityQuerySchema, LocationsQuerySchema, ReportStockBodySchema } from '@blanket-run/shared';
 import { UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { getUser, requireLocationAccess } from '../lib/auth.js';
 import { getDocClient, tableName } from '../lib/db.js';
@@ -11,7 +11,7 @@ export function registerLocationRoutes(router: Router): void {
   router.get('/locations', async ({ event, query }) => {
     await getUser(event);
     const parsed = LocationsQuerySchema.parse(query);
-    return listLocations(parsed.type);
+    return listLocations(parsed.type, parsed.city);
   });
 
   router.get('/locations/:id', async ({ event, params }) => {
@@ -64,8 +64,8 @@ export function registerLocationRoutes(router: Router): void {
     }
   });
 
-  router.get('/inventory-summary', async ({ event }) => {
+  router.get('/inventory-summary', async ({ event, query }) => {
     await getUser(event);
-    return computeInventorySummary();
+    return computeInventorySummary(CityQuerySchema.parse(query).city);
   });
 }

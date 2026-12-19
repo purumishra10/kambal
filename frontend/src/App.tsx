@@ -1,3 +1,4 @@
+import { useCity } from './context/CityContext';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Route, Routes } from 'react-router-dom';
@@ -15,6 +16,7 @@ import { CollectionPointsPage } from './pages/CollectionPointsPage';
 import { CommandCenterPage } from './pages/CommandCenterPage';
 import { HomePage } from './pages/HomePage';
 import { ImpactPage } from './pages/ImpactPage';
+import { LiveDeliveryPage } from './pages/LiveDeliveryPage';
 import { MapPage } from './pages/MapPage';
 import { MyDeliveriesPage } from './pages/MyDeliveriesPage';
 import { PickupsPage } from './pages/PickupsPage';
@@ -22,9 +24,10 @@ import { ShelterDetailPage } from './pages/ShelterDetailPage';
 import { SheltersPage } from './pages/SheltersPage';
 
 export function App() {
+  const { city } = useCity();
   const surgeQuery = useQuery({
-    queryKey: ['surge'],
-    queryFn: () => api.getSurge(),
+    queryKey: ['surge', city],
+    queryFn: () => api.getSurge(city),
     refetchInterval: 15_000,
   });
 
@@ -58,6 +61,7 @@ export function App() {
           path="/pickups"
           element={<PickupsPage topSlot={<PickupSurgeNeedsStrip surgeList={surgeList} />} />}
         />
+        <Route path="/live" element={<LiveDeliveryPage />} />
         <Route path="/my" element={<MyDeliveriesPage />} />
         <Route path="/collection-points" element={<CollectionPointsPage />} />
         <Route

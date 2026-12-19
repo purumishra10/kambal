@@ -1,3 +1,6 @@
+import { cityOf } from '@blanket-run/shared';
+import { OtherCity } from '../context/CityContext';
+import { useCity } from '../context/CityContext';
 import { Building } from '../components/illustrations/Building';
 import {
   CATEGORIES,
@@ -214,6 +217,7 @@ export function ShelterDetailPage({
   const [urgency, setUrgency] = useState<Urgency>('HIGH');
   const [note, setNote] = useState<string>('');
 
+  const { city } = useCity();
   const shelterQuery = useQuery({
     queryKey: ['location', id, devUserId],
     queryFn: () => api.getLocation(id),
@@ -221,8 +225,8 @@ export function ShelterDetailPage({
   });
 
   const requestsQuery = useQuery({
-    queryKey: ['requests', 'shelter', id, devUserId],
-    queryFn: () => api.getRequests({ shelterId: id }),
+    queryKey: ['requests', 'shelter', id, devUserId, city],
+    queryFn: () => api.getRequests({ shelterId: id }, city),
     enabled: Boolean(id),
     refetchInterval: 5_000,
   });
@@ -267,6 +271,7 @@ export function ShelterDetailPage({
   }
 
   const shelter = shelterQuery.data;
+  if (cityOf(shelter) !== city) return <OtherCity city={cityOf(shelter)} />;
   const requests = requestsQuery.data ?? [];
 
   return (

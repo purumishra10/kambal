@@ -1,3 +1,4 @@
+import { cityOf } from '@blanket-run/shared';
 import { BlanketVan, Chalet } from '../components/illustrations/WinterNeighborhoodScene';
 import { Pine, Snowfall } from '../components/illustrations/Winter';
 import { formatCategoryQty, type Bundle } from '@blanket-run/shared';
@@ -38,17 +39,22 @@ function DeliveryJourney({bundle, diverted}: {bundle:Bundle; diverted:boolean}) 
   const stopX = step===2 ? 658 : 250;
   return <div className={`journey ${arrived?'arrived':''} ${reroute?'interrupted':''}`}>
     <svg viewBox="0 0 960 212" aria-hidden="true">
-      <path fill="#7695b5" d="M0 73l95-51 185 83 136-65 111 65 127-69 151 44 96-45 59 30v110H0Z"/>
-      <path fill="#adcae2" d="M0 86Q180 51 434 98T960 68V200H0Z"/>
-      <path fill="#edf5fa" d="M0 107Q220 86 436 108T960 99V212H0Z"/>
+      <g className="moonlight" display="none" fill="#ffe199">
+        <path d="M617 10a15 15 0 1 0 15 22 17 17 0 0 1-15-22Z"/>
+        <path d="M327 17l1.3 4.7L333 23l-4.7 1.3L327 29l-1.3-4.7L321 23l4.7-1.3Z"/>
+        <path d="M733 28l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+      </g>
+      <path fill="var(--ridge,#7695b5)" d="M0 73l95-51 185 83 136-65 111 65 127-69 151 44 96-45 59 30v110H0Z"/>
+      <path fill="var(--hills,#adcae2)" d="M0 86Q180 51 434 98T960 68V200H0Z"/>
+      <path fill="var(--snow,#edf5fa)" d="M0 107Q220 86 436 108T960 99V212H0Z"/>
       <Pine x={21} y={126} scale={1.1}/><Pine x={193} y={120} scale={.72}/>
       <Pine x={472} y={114} scale={.58}/><Pine x={763} y={106} scale={.81}/>
       <Pine x={933} y={134} scale={1.12} lit={arrived}/>
       <Chalet x={106} y={123} scale={.59}/>
       <g className="destination"><Chalet x={851} y={115} scale={.56} variant={diverted?2:1}/></g>
       <g fill="none" strokeLinecap="round">
-        <path d={route} stroke="#c6dce8" strokeWidth="29"/>
-        <path key={bundle.requestId??'missing'} className="trail" d={route} stroke={reroute?'#b92d43':'#336567'} strokeWidth="5" strokeDasharray="8 14"/>
+        <path d={route} stroke="var(--road,#c6dce8)" strokeWidth="29"/>
+        <path key={bundle.requestId??'missing'} className="trail" d={route} stroke={reroute?'#b92d43':'var(--trail,#336567)'} strokeWidth="5" strokeDasharray="8 14"/>
       </g>
       {reroute && <g transform={`translate(${stopX} ${step===2?153:132})`}>
         <circle r="21" fill="#b92d43"/><path stroke="white" strokeWidth="5" d="M-8-8l16 16M8-8l-16 16"/>
@@ -97,7 +103,7 @@ export function MyDeliveriesPage() {
   }, [bundlesQuery.data]);
 
   const locationsQuery = useQuery({
-    queryKey: ['locations', 'ALL', devUserId],
+    queryKey: ['locations', 'network', devUserId],
     queryFn: () => api.getLocations(),
   });
 
@@ -186,8 +192,7 @@ export function MyDeliveriesPage() {
             My Deliveries
           </h1>
           <p className="text-sm text-midnight-muted mt-1">
-            Follow each bundle from collection hub to shelter door, with real-time rerouting if
-            needs change.
+            Your trips across all cities. Choose a new shelter here if a need changes.
           </p>
         </div>
         <Link
@@ -293,6 +298,7 @@ export function MyDeliveriesPage() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <CategoryBadge category={bundle.category} />
                         <StatusBadge status={bundle.status} />
+                        <span className="text-xs font-bold">{cityOf(bundle)}</span>
                       </div>
                       <h2 className="font-display text-xl sm:text-2xl font-bold text-midnight capitalize mt-1">
                         {formatCategoryQty(bundle.category, bundle.qty)}
@@ -300,6 +306,7 @@ export function MyDeliveriesPage() {
                     </div>
                   </div>
 
+                  <Link className="cc-live-link" to={'/live?bundle=' + bundle.bundleId}>Live Delivery →</Link>
                   {expiryText && (
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-midnight bg-amber-gold-soft border border-amber-gold/60 rounded-full px-3 py-1.5">
                       <ClockSvg className="w-3.5 h-3.5 text-amber-gold-dark" />
@@ -446,7 +453,7 @@ export function MyDeliveriesPage() {
                         {formatCategoryQty(b.category, b.qty)}
                       </p>
                       <p className="text-xs text-midnight-muted">
-                        To {shelter ? shelter.name : b.targetShelterId} ·{' '}
+                        {cityOf(b)} · To {shelter ? shelter.name : b.targetShelterId} ·{' '}
                         {b.deliveredAt ? formatRelativeAge(b.deliveredAt) : 'Delivered'}
                       </p>
                     </div>

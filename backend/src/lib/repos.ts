@@ -1,3 +1,4 @@
+import { cityOf, type City } from '@blanket-run/shared';
 import {
   BatchWriteCommand,
   GetCommand,
@@ -65,7 +66,7 @@ export async function getLocationById(locationId: string): Promise<Location | nu
   return (res.Item as Location | undefined) ?? null;
 }
 
-export async function listLocations(type?: LocationType): Promise<Location[]> {
+export async function listLocations(type?: LocationType, city?: City): Promise<Location[]> {
   const res = await getDocClient().send(
     new ScanCommand({
       TableName: tableName('Locations'),
@@ -79,7 +80,7 @@ export async function listLocations(type?: LocationType): Promise<Location[]> {
     }),
   );
   const items = (res.Items as Location[] | undefined) ?? [];
-  return items.sort((a, b) => a.name.localeCompare(b.name));
+  return items.filter(row => !city || cityOf(row) === city).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function putLocation(loc: Location): Promise<Location> {
@@ -286,6 +287,7 @@ export async function markNotificationRead(
 // ---- Activity ----
 
 export async function writeActivity(input: {
+  city?: City;
   type: string;
   actorId: string;
   actorName: string;
@@ -297,6 +299,7 @@ export async function writeActivity(input: {
   const id = ulid();
   const item: Activity = {
     pk: 'ACT',
+    city: cityOf(input),
     sk: `${now}#${id}`,
     activityId: id,
     type: input.type,
@@ -317,17 +320,26 @@ export async function writeActivity(input: {
   return item;
 }
 
-export async function listActivity(limit = 20): Promise<Activity[]> {
-  const res = await getDocClient().send(
-    new QueryCommand({
+export async function listActivity(limit = 20, city?: City): Promise<Activity[]> {
+  const result: Activity[] = [];
+  let cursor: Record<string, unknown> | undefined;
+  // Filter before taking the final limit, even if other cities fill a page.
+  do {
+    const page = await getDocClient().send(new QueryCommand({
       TableName: tableName('Activity'),
       KeyConditionExpression: 'pk = :pk',
       ExpressionAttributeValues: { ':pk': 'ACT' },
       ScanIndexForward: false,
-      Limit: limit,
-    }),
-  );
-  return (res.Items as Activity[] | undefined) ?? [];
+      ExclusiveStartKey: cursor,
+      Limit: city ? Math.max(50, limit) : limit,
+    }));
+    for (const row of (page.Items ?? []) as Activity[]) {
+      if (!city || cityOf(row) === city) result.push(row);
+      if (result.length === limit) return result;
+    }
+    cursor = page.LastEvaluatedKey;
+  } while (cursor);
+  return result;
 }
 
 // ---- Weather ----

@@ -1,3 +1,5 @@
+import { CITY_CENTERS } from '@blanket-run/shared';
+import { useCity } from '../../context/CityContext';
 import { Building } from '../illustrations/Building';
 import {
   CATEGORY_LABELS,
@@ -14,7 +16,6 @@ import { CommandLayer } from './CommandLayer';
 import { Link } from 'react-router-dom';
 import { createCollectionPointIcon, createShelterIcon } from './MapMarkers';
 
-const DELHI_CENTER: [number, number] = [28.605, 77.214];
 
 function MapViewportController({
   selectedLocation,
@@ -24,6 +25,12 @@ function MapViewportController({
   resetOnClear: boolean;
 }) {
   const map = useMap();
+  const { city } = useCity();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
 
   useEffect(() => {
     if (selectedLocation) {
@@ -36,9 +43,9 @@ function MapViewportController({
         animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
       });
     } else if (resetOnClear) {
-      map.setView(DELHI_CENTER, 11, { animate: false });
+      map.setView(CITY_CENTERS[city], 11, { animate: false });
     }
-  }, [selectedLocation, map, resetOnClear]);
+  }, [selectedLocation, map, resetOnClear, city]);
 
   return null;
 }
@@ -70,6 +77,7 @@ export function DelhiMapCanvas({
   heightClass?: string;
   interactive?: boolean;
 }) {
+  const { city } = useCity();
   const selectedLocation = useMemo(
     () => locations.find((l) => l.locationId === selectedLocationId) ?? null,
     [locations, selectedLocationId],
@@ -80,7 +88,7 @@ export function DelhiMapCanvas({
       className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-midnight/15 shadow-storybook z-0`}
     >
       <MapContainer
-        center={DELHI_CENTER}
+        center={CITY_CENTERS[city]}
         zoom={11}
         scrollWheelZoom={interactive}
         className="w-full h-full z-0"

@@ -100,7 +100,7 @@ export class SnsNotifier implements Notifier {
     await this.sns.send(
       new PublishCommand({
         TopicArn: this.topicArn,
-        Subject: `Blanket Run · ${payload.type.replace(/_/g, ' ')}`,
+        Subject: `Kambal · ${payload.type.replace(/_/g, ' ')}`,
         Message: payload.message,
         MessageAttributes: attributes,
       }),

@@ -1,11 +1,13 @@
+import { useCity } from '../../context/CityContext';
 import { CATEGORY_LABELS, type Category } from '@blanket-run/shared';
 import type { Ledger } from '../../lib/commandCenter';
 import { CategoryIllustration } from '../illustrations/WinterIcons';
 
 export function SupplyLedger({ ledger, explore }: { ledger: Ledger; explore: (category: Category) => void }) {
+  const { city } = useCity();
   const max = Math.max(1, ...ledger.flatMap(row => [row.open ?? 0, row.available ?? 0]));
   return <section className="cc-paper p-4 sm:p-5">
-    <h2>Supply and demand across Delhi</h2>
+    <h2>Supply and demand across {city}</h2>
     <p className="mt-1 mb-4 text-xs">All quantities are items. Reserved stock can include items in transit.</p>
     <div className="space-y-3">
       {ledger.map(row => <div className="cc-stock" key={row.category} data-kind={row.category}>

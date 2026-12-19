@@ -130,15 +130,15 @@ export function depletion(places: Location[], now: number) {
     Number(a.stale) - Number(b.stale) || a.hours - b.hours || a.place.name.localeCompare(b.place.name));
 }
 
-export function briefing(needs: Need[] | undefined, ledger: Ledger, names: Map<string, Location>) {
+export function briefing(needs: Need[] | undefined, ledger: Ledger, names: Map<string, Location>, city = 'Delhi') {
   if (!needs) return 'Waiting for shelter reports.';
-  if (!needs.length) return 'No outstanding needs reported across Delhi.';
+  if (!needs.length) return 'No outstanding needs reported across ' + city + '.';
   const first = needs[0];
   const category = first.rows[0].category;
   const lead = names.get(first.id)?.name ?? first.surge?.name ?? first.id;
   const largest = ledger.reduce((a,b) => (a.gap ?? 0) >= (b.gap ?? 0) ? a : b);
   const line = lead + ' still needs ' + formatCategoryQty(category, first.goods.get(category)!) + '.';
-  return largest.gap ? line + ' Delhi is short ' + formatCategoryQty(largest.category, largest.gap) + '.' : line;
+  return largest.gap ? line + ' ' + city + ' is short ' + formatCategoryQty(largest.category, largest.gap) + '.' : line;
 }
 
 export function mapStock(inventory: InventorySummaryItem[], category: Filters['category']) {

@@ -1,0 +1,220 @@
+{
+  "locations": [
+    {
+      "city": "Hyderabad",
+      "locationId": "cp-begumpet",
+      "type": "COLLECTION_POINT",
+      "name": "Begumpet Point",
+      "area": "Begumpet, Hyderabad",
+      "lat": 17.4448,
+      "lng": 78.4659,
+      "contactName": "Ananya",
+      "contactPhone": "Demo desk 01",
+      "openHours": "8:00 AM – 9:00 PM"
+    },
+    {
+      "city": "Hyderabad",
+      "locationId": "cp-abids",
+      "type": "COLLECTION_POINT",
+      "name": "Abids Winter Hub",
+      "area": "Abids, Hyderabad",
+      "lat": 17.3893,
+      "lng": 78.4766,
+      "contactName": "Ravi",
+      "contactPhone": "Demo desk 02",
+      "openHours": "8:00 AM – 9:00 PM"
+    },
+    {
+      "city": "Hyderabad",
+      "locationId": "cp-mehdipatnam",
+      "type": "COLLECTION_POINT",
+      "name": "Mehdipatnam Point",
+      "area": "Mehdipatnam, Hyderabad",
+      "lat": 17.3958,
+      "lng": 78.4313,
+      "contactName": "Zoya",
+      "contactPhone": "Demo desk 03",
+      "openHours": "8:00 AM – 9:00 PM"
+    },
+    {
+      "city": "Hyderabad",
+      "locationId": "sh-sahara-hyd",
+      "type": "SHELTER",
+      "name": "Sahara Night Home",
+      "area": "Secunderabad Station, Hyderabad",
+      "lat": 17.4344,
+      "lng": 78.5012,
+      "contactName": "Fatima",
+      "contactPhone": "Demo desk 04",
+      "openHours": "Open 24 hours"
+    },
+    {
+      "city": "Hyderabad",
+      "locationId": "sh-sneha",
+      "type": "SHELTER",
+      "name": "Sneha Shelter",
+      "area": "Nampally, Hyderabad",
+      "lat": 17.392,
+      "lng": 78.4704,
+      "contactName": "Kiran",
+      "contactPhone": "Demo desk 05",
+      "openHours": "Open 24 hours"
+    },
+    {
+      "city": "Hyderabad",
+      "locationId": "sh-noor",
+      "type": "SHELTER",
+      "name": "Noor Night Shelter",
+      "area": "Afzal Gunj, Hyderabad",
+      "lat": 17.3727,
+      "lng": 78.4788,
+      "contactName": "Isha",
+      "contactPhone": "Demo desk 06",
+      "openHours": "Open 24 hours"
+    },
+    {
+      "city": "Hyderabad",
+      "locationId": "sh-aasra",
+      "type": "SHELTER",
+      "name": "Aasra Family Home",
+      "area": "Banjara Hills, Hyderabad",
+      "lat": 17.4156,
+      "lng": 78.434,
+      "contactName": "Naveen",
+      "contactPhone": "Demo desk 07",
+      "openHours": "Open 24 hours"
+    }
+  ],
+  "users": [
+    {
+      "userId": "hyd-ananya",
+      "name": "Ananya",
+      "role": "COLLECTION_ADMIN",
+      "locationIds": [
+        "cp-begumpet"
+      ]
+    },
+    {
+      "userId": "hyd-fatima",
+      "name": "Fatima",
+      "role": "SHELTER_COORD",
+      "locationIds": [
+        "sh-sahara-hyd"
+      ]
+    },
+    {
+      "userId": "hyd-kiran",
+      "name": "Kiran",
+      "role": "SHELTER_COORD",
+      "locationIds": [
+        "sh-sneha"
+      ]
+    }
+  ],
+  "bundles": [
+    {
+      "collectionPointId": "cp-begumpet",
+      "category": "BLANKET",
+      "qty": 10,
+      "createdBy": "hyd-ananya"
+    },
+    {
+      "collectionPointId": "cp-begumpet",
+      "category": "JACKET",
+      "qty": 8,
+      "createdBy": "hyd-ananya"
+    },
+    {
+      "collectionPointId": "cp-begumpet",
+      "category": "SOCKS",
+      "qty": 15,
+      "createdBy": "hyd-ananya"
+    },
+    {
+      "collectionPointId": "cp-abids",
+      "category": "BLANKET",
+      "qty": 14,
+      "createdBy": "root"
+    },
+    {
+      "collectionPointId": "cp-abids",
+      "category": "WOOLLEN_CAP",
+      "qty": 9,
+      "createdBy": "root"
+    },
+    {
+      "collectionPointId": "cp-abids",
+      "category": "SWEATER",
+      "qty": 8,
+      "createdBy": "root"
+    },
+    {
+      "collectionPointId": "cp-mehdipatnam",
+      "category": "SWEATER",
+      "qty": 10,
+      "createdBy": "root"
+    },
+    {
+      "collectionPointId": "cp-mehdipatnam",
+      "category": "JACKET",
+      "qty": 7,
+      "createdBy": "root"
+    },
+    {
+      "collectionPointId": "cp-mehdipatnam",
+      "category": "BLANKET",
+      "qty": 6,
+      "createdBy": "root"
+    }
+  ],
+  "requests": [
+    {
+      "shelterId": "sh-sahara-hyd",
+      "category": "BLANKET",
+      "qtyRequested": 18,
+      "urgency": "HIGH"
+    },
+    {
+      "shelterId": "sh-sahara-hyd",
+      "category": "JACKET",
+      "qtyRequested": 12,
+      "urgency": "MEDIUM"
+    },
+    {
+      "shelterId": "sh-sneha",
+      "category": "BLANKET",
+      "qtyRequested": 22,
+      "urgency": "MEDIUM"
+    },
+    {
+      "shelterId": "sh-sneha",
+      "category": "SOCKS",
+      "qtyRequested": 15,
+      "urgency": "HIGH"
+    },
+    {
+      "shelterId": "sh-noor",
+      "category": "SWEATER",
+      "qtyRequested": 24,
+      "urgency": "HIGH"
+    },
+    {
+      "shelterId": "sh-noor",
+      "category": "JACKET",
+      "qtyRequested": 10,
+      "urgency": "LOW"
+    },
+    {
+      "shelterId": "sh-aasra",
+      "category": "WOOLLEN_CAP",
+      "qtyRequested": 12,
+      "urgency": "MEDIUM"
+    },
+    {
+      "shelterId": "sh-aasra",
+      "category": "BLANKET",
+      "qtyRequested": 11,
+      "urgency": "LOW"
+    }
+  ]
+}

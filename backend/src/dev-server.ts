@@ -81,6 +81,6 @@ if (isMain) {
   const { port } = getConfig();
   const app = createDevApp();
   app.listen(port, () => {
-    console.log(`Blanket Run API dev server listening on http://localhost:${port}`);
+    console.log(`Kambal API dev server listening on http://localhost:${port}`);
   });
 }

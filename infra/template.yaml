@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Blanket Run (kambal) - Serverless Winter Shelter Delivery Coordination
+Description: Kambal - Serverless Winter Shelter Delivery Coordination
 
 Parameters:
   Environment:
@@ -528,5 +528,5 @@ Outputs:
     Description: S3 bucket for Snap & Sort intake uploads
     Value: !Ref IntakeBucket
   AlertsTopicArn:
-    Description: SNS topic ARN for Blanket Run alerts
+    Description: SNS topic ARN for Kambal alerts
     Value: !Ref AlertsTopic

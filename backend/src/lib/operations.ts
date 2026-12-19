@@ -1,6 +1,7 @@
 import { TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import {
   CATEGORIES,
+  cityOf, type City,
   URGENCY_WEIGHTS,
   formatCategoryQty,
   type Bundle,
@@ -77,9 +78,9 @@ export async function enrichRequestsWithSurge(
   });
 }
 
-export async function computeInventorySummary(): Promise<InventorySummaryItem[]> {
+export async function computeInventorySummary(city?: City): Promise<InventorySummaryItem[]> {
   const [collectionPoints, availableBundles] = await Promise.all([
-    listLocations('COLLECTION_POINT'),
+    listLocations('COLLECTION_POINT', city),
     queryBundlesByStatus('AVAILABLE'),
   ]);
 
@@ -141,7 +142,7 @@ export async function computeMatchesForBundle(bundleId: string): Promise<BundleM
   const ranked: BundleMatch[] = [];
   for (const req of candidates) {
     const shelter = shelterMap.get(req.shelterId);
-    if (!shelter) continue;
+    if (!shelter || cityOf(shelter) !== cityOf(cp)) continue;
 
     const { level: surgeLevel } = computeSurgeLevel(weatherMap.get(shelter.locationId));
     const effectiveUrgency = computeEffectiveUrgency(req.urgency, surgeLevel);
@@ -315,6 +316,7 @@ export async function sweepExpiredClaims(actor?: {
       }
 
       await writeActivity({
+        city: bundle.city,
         type: 'CLAIM_EXPIRED',
         actorId: actor?.userId || 'system-sweeper',
         actorName: actor?.name || 'Sweeper',

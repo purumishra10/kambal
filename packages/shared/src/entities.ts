@@ -1,3 +1,4 @@
+import { CitySchema } from './cities.js';
 import { z } from 'zod';
 import {
   BundleStatusSchema,
@@ -27,6 +28,7 @@ export const StockReportSchema = StockCountSchema.extend({ reportedAt: z.string(
 export type StockReport = z.infer<typeof StockReportSchema>;
 
 export const LocationSchema = z.object({
+  city: CitySchema.optional(),
   locationId: z.string().min(1),
   type: LocationTypeSchema,
   name: z.string().min(1),
@@ -41,6 +43,7 @@ export const LocationSchema = z.object({
 export type Location = z.infer<typeof LocationSchema>;
 
 export const BundleSchema = z.object({
+  city: CitySchema.optional(),
   bundleId: z.string().min(1),
   collectionPointId: z.string().min(1),
   category: CategorySchema,
@@ -66,6 +69,7 @@ export const BundleSchema = z.object({
 export type Bundle = z.infer<typeof BundleSchema>;
 
 export const ShelterRequestSchema = z.object({
+  city: CitySchema.optional(),
   requestId: z.string().min(1),
   shelterId: z.string().min(1),
   category: CategorySchema,
@@ -96,6 +100,7 @@ export const NotificationSchema = z.object({
 export type Notification = z.infer<typeof NotificationSchema>;
 
 export const ActivitySchema = z.object({
+  city: CitySchema.optional(),
   pk: z.literal('ACT'),
   sk: z.string().min(1),
   activityId: z.string().optional(),

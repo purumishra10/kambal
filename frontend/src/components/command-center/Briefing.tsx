@@ -1,3 +1,4 @@
+import { useCity } from '../../context/CityContext';
 import type { CommandData } from '../../hooks/useCommandCenter';
 import { AmbientGlow, Pine, Snowfall } from '../illustrations/Winter';
 import { Chalet } from '../illustrations/WinterNeighborhoodScene';
@@ -28,6 +29,7 @@ function NightScene() {
 export function Briefing({ data, review, refresh }: {
   data: CommandData; review: () => void; refresh: () => void;
 }) {
+  const { city } = useCity();
   const { needs, ledger, updated, stale, failures, refreshing } = data;
   const total = (key: 'open' | 'available' | 'transit') =>
     ledger.every(row => row[key] !== undefined) ? ledger.reduce((n,row) => n + row[key]!, 0) : undefined;
@@ -38,11 +40,11 @@ export function Briefing({ data, review, refresh }: {
     { name: 'Available items', value: total('available'), icon: <DonationBoxIllustration /> },
     { name: 'Items in transit', value: total('transit'), icon: <DeliveryVanIllustration /> },
   ];
-  return <section className="cc-paper overflow-hidden" aria-label="Delhi citywide overview">
+  return <section className="cc-paper overflow-hidden" aria-label={city + ' citywide overview'}>
     <div className="cc-sky">
       <NightScene />
       <div className="relative">
-        <div className="village-label"><SnowflakeIcon />Delhi Night Shelter Network</div>
+        <div className="village-label"><SnowflakeIcon />{city} Night Shelter Network</div>
         <h1>Winter Crisis Command Center</h1>
         <p className="text-sm">{data.summary}{!!data.atRisk && ' ' + data.atRisk +
           (data.atRisk === 1 ? ' shelter may' : ' shelters may') + ' run out within 48 hours.'}</p>

@@ -18,6 +18,7 @@ import {
   UserSchema,
   type Activity,
   type Bundle,
+  type City,
   type BundleMatch,
   type BundleStatus,
   type ConfirmReceiptBody,
@@ -164,9 +165,9 @@ export const api = {
 
   getMe: (): Promise<User> => request('/me', { schema: UserSchema }),
 
-  getLocations: (type?: LocationType): Promise<Location[]> =>
+  getLocations: (city?: City, type?: LocationType): Promise<Location[]> =>
     request('/locations', {
-      query: { type },
+      query: { type, city },
       schema: z.array(LocationSchema),
     }),
 
@@ -176,17 +177,18 @@ export const api = {
   reportStock: (id: string, body: ReportStockBody): Promise<Location> =>
     request(`/locations/${encodeURIComponent(id)}/stock`, { method: 'POST', body, schema: LocationSchema }),
 
-  getInventorySummary: (): Promise<InventorySummaryItem[]> =>
-    request('/inventory-summary', { schema: z.array(InventorySummaryItemSchema) }),
+  getInventorySummary: (city: City): Promise<InventorySummaryItem[]> =>
+    request('/inventory-summary', { query: { city }, schema: z.array(InventorySummaryItemSchema) }),
 
   getBundles: (params?: {
     status?: BundleStatus;
     collectionPointId?: string;
     targetShelterId?: string;
     mine?: boolean;
-  }): Promise<Bundle[]> =>
+  }, city?: City): Promise<Bundle[]> =>
     request('/bundles', {
       query: {
+        city,
         status: params?.status,
         collectionPointId: params?.collectionPointId,
         targetShelterId: params?.targetShelterId,
@@ -253,9 +255,9 @@ export const api = {
   getRequests: (params?: {
     shelterId?: string;
     status?: RequestStatus;
-  }): Promise<ShelterRequest[]> =>
+  }, city?: City): Promise<ShelterRequest[]> =>
     request('/requests', {
-      query: params,
+      query: { ...params, city },
       schema: z.array(ShelterRequestSchema),
     }),
 
@@ -278,11 +280,11 @@ export const api = {
       schema: NotificationSchema,
     }),
 
-  getActivity: (limit = 20): Promise<Activity[]> =>
-    request('/activity', { query: { limit }, schema: z.array(ActivitySchema) }),
+  getActivity: (limit = 20, city?: City): Promise<Activity[]> =>
+    request('/activity', { query: { limit, city }, schema: z.array(ActivitySchema) }),
 
-  getSurge: (): Promise<SurgeInfo[]> =>
-    request('/surge', { schema: z.array(SurgeInfoSchema) }),
+  getSurge: (city: City): Promise<SurgeInfo[]> =>
+    request('/surge', { query: { city }, schema: z.array(SurgeInfoSchema) }),
 
   overrideSurge: (body: SurgeOverrideBody): Promise<SurgeInfo> =>
     request('/admin/surge/override', {
@@ -305,8 +307,8 @@ export const api = {
       schema: IntakeUploadUrlResponseSchema,
     }),
 
-  getImpact: (): Promise<ImpactSummary> =>
-    request('/impact', { schema: ImpactSummarySchema }),
+  getImpact: (city: City): Promise<ImpactSummary> =>
+    request('/impact', { query: { city }, schema: ImpactSummarySchema }),
 
   runSweep: (): Promise<SweepResponse> =>
     request('/admin/sweep', { method: 'POST', schema: SweepResponseSchema }),

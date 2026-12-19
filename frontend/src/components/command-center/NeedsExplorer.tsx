@@ -1,3 +1,4 @@
+import { useCity } from '../../context/CityContext';
 import { CATEGORIES, CATEGORY_LABELS, formatCategoryQty, type SurgeInfo } from '@blanket-run/shared';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
@@ -65,6 +66,7 @@ export function NeedsExplorer({ data, filters, change, selected, select, announc
   data: CommandData; filters: Filters; change: (f: Filters) => void;
   selected: string | null; select: (id: string | null) => void; announce: (text: string) => void;
 }) {
+  const { city } = useCity();
   const [weatherVisible, setWeatherVisible] = useState(true);
   const [mode, setMode] = useState<'shortage'|'forecast'|'pins'>('shortage');
   const [date, setDate] = useState('');
@@ -150,7 +152,7 @@ export function NeedsExplorer({ data, filters, change, selected, select, announc
         </div>}
       </div>
       <div className="lg:col-span-7 lg:row-start-1 min-w-0">
-        <h2 id="cc-weather">{forecast ? 'Delhi temperature forecast' : mode === 'pins' ? 'Delhi needs map' : 'Delhi shortage heatmap'}</h2>
+        <h2 id="cc-weather">{forecast ? city + ' temperature forecast' : mode === 'pins' ? city + ' needs map' : city + ' shortage heatmap'}</h2>
         <div className="cc-modes" role="group" aria-label="Map layer">
           <button aria-pressed={!forecast && mode !== 'pins'} onClick={() => setMode('shortage')}>Shortages</button>
           <button aria-pressed={mode === 'pins'} onClick={() => setMode('pins')}>Pins only</button>

@@ -1,5 +1,6 @@
 import { TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import {
+  cityOf,
   CreateRequestBodySchema,
   PatchRequestBodySchema,
   RequestsQuerySchema,
@@ -43,6 +44,7 @@ export function registerRequestRoutes(router: Router): void {
       items = await scanAllRequests();
     }
 
+    if (parsed.city) items = items.filter(item => cityOf(item) === parsed.city);
     const enriched = await enrichRequestsWithSurge(items);
 
     // Sort surge shelters and higher effective urgency first, then newest
@@ -74,6 +76,7 @@ export function registerRequestRoutes(router: Router): void {
 
     const now = new Date().toISOString();
     const request: ShelterRequest = {
+      city: cityOf(shelter),
       requestId: ulid(),
       shelterId: body.shelterId,
       category: body.category,
@@ -90,6 +93,7 @@ export function registerRequestRoutes(router: Router): void {
 
     await putRequest(request);
     await writeActivity({
+      city: request.city,
       type: 'REQUEST_CREATED',
       actorId: user.userId,
       actorName: user.name,
@@ -195,6 +199,7 @@ export function registerRequestRoutes(router: Router): void {
     const shelterName = shelter?.name ?? existing.shelterId;
 
     await writeActivity({
+      city: existing.city,
       type: body.status === 'CANCELLED' ? 'REQUEST_CANCELLED' : 'REQUEST_UPDATED',
       actorId: user.userId,
       actorName: user.name,
@@ -272,6 +277,7 @@ export function registerRequestRoutes(router: Router): void {
           }
 
           await writeActivity({
+            city: bundle.city,
             type: 'BUNDLE_REROUTE_NEEDED',
             actorId: user.userId,
             actorName: user.name,

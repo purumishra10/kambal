@@ -1,3 +1,4 @@
+import { useCity } from '../context/CityContext';
 import { Building } from '../components/illustrations/Building';
 import { KnittedPattern, AmbientGlow, Pine } from '../components/illustrations/Winter';
 import {
@@ -23,15 +24,16 @@ import { useAuth } from '../context/AuthContext';
 export function ImpactPage() {
   const { devUserId } = useAuth();
 
+  const { city } = useCity();
   const impactQuery = useQuery({
-    queryKey: ['impact', devUserId],
-    queryFn: () => api.getImpact(),
+    queryKey: ['impact', devUserId, city],
+    queryFn: () => api.getImpact(city),
     refetchInterval: 10_000,
   });
 
   const locationsQuery = useQuery({
-    queryKey: ['locations', 'ALL', devUserId],
-    queryFn: () => api.getLocations(),
+    queryKey: ['locations', 'ALL', devUserId, city],
+    queryFn: () => api.getLocations(city),
   });
 
   const locationMap = useMemo(
@@ -81,7 +83,7 @@ export function ImpactPage() {
       <section className="impact-sky">
         <SnowfallOverlay dense/><AmbientGlow/>
         <div className="relative">
-          <p className="village-label"><SnowflakeIcon/> Community Impact Wall <SnowflakeIcon/></p>
+          <p className="village-label"><SnowflakeIcon/> {city} Impact Wall <SnowflakeIcon/></p>
           <h1>Every delivery brings warmth.</h1>
           <p>Each glowing house marks a shelter reached by volunteers.</p>
           <div className="served">

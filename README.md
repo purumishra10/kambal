@@ -1,8 +1,8 @@
-# Blanket Run (kambal)
+# Kambal
 
 **Every donation, to the right door.**
 
-Blanket Run is a Winter Hacks 2026 project for Delhi's winter relief network. Donation hubs log supplies, volunteers claim bundles, and shelters confirm the quantities they receive. The Winter Crisis Command Center helps NGO staff find uncovered needs, compare supply with demand and see where stock may run out.
+Kambal is a Winter Hacks 2026 project for winter relief in Delhi and Hyderabad. Donation hubs log supplies, volunteers claim bundles, and shelters confirm the quantities they receive. The Winter Crisis Command Center helps NGO staff find uncovered needs, compare supply with demand and see where stock may run out.
 
 [Project overview and feature directory](PROJECT_OVERVIEW.md) · [Command Center guide](docs/COMMAND_CENTER.md) · [Design decisions](docs/DECISIONS.md)
 
@@ -20,14 +20,22 @@ npm run db:seed
 npm run dev
 ```
 
-Run the create and seed steps against a **fresh local database**. If the database is already populated, skip both. If table creation fails immediately after Docker starts, wait for DynamoDB Local on port 8000 and retry `npm run db:create`.
+Run the create and seed steps against a **fresh local database**. If the database is already populated, skip both. For an existing Delhi-only local demo, run `npm run db:hyderabad` once to add Hyderabad without clearing the Delhi tables. If table creation fails immediately after Docker starts, wait for DynamoDB Local on port 8000 and retry `npm run db:create`.
 
-Open [Blanket Run](http://localhost:5173/) and check [API health](http://localhost:3001/health). The web app runs on port 5173, the API on 3001 and DynamoDB Local on 8000. The [Compose configuration](docker-compose.yml) stores data in memory. Restarting the database container loses the local records.
+Open [Kambal](http://localhost:5173/) and check [API health](http://localhost:3001/health). The web app runs on port 5173, the API on 3001 and DynamoDB Local on 8000. The [Compose configuration](docker-compose.yml) stores data in memory. Restarting the database container loses the local records.
 
-## Try the demo
+## Choose a city and a view
+
+The sidebar holds the city, navigation, appearance and account controls. Collapse it with the chevron or use the menu on small screens. The first visit follows the system theme. Kambal remembers theme, city and sidebar width locally. The browser sends the selected city with operational queries. **My Deliveries** and the notification bell remain personal across cities.
+
+[Live Delivery](http://localhost:5173/live) previews real available bundles, shows claimed trips and lets the claimant record pickup and handoff. Playback is a local simulation. The van, illustrated path, distance and countdown are independent of the server record. **Play**, **Pause**, **Restart** and speed changes never write to the API. See the [Hyderabad reroute walkthrough](PROJECT_OVERVIEW.md#try-a-live-reroute-in-hyderabad).
+
+## Try the Delhi demo
+
+Select **Delhi** in the sidebar.
 
 1. On **Home**, scroll to **Live Winter Neighborhood Map**. The **Shortage heatmap** switch is under the map. Choose [Full Map](http://localhost:5173/map) to explore shelter pins and the location directory.
-2. Use the header account selector to choose **Root**. Open [Command Center](http://localhost:5173/command-center) for the generated briefing, critical requests, active volunteers and inventory. Choose **Temperature** and a forecast day.
+2. Use the sidebar account selector to choose **Root**. Open [Command Center](http://localhost:5173/command-center) for the generated briefing, critical requests, active volunteers and inventory. Choose **Temperature** and a forecast day.
 3. As **Sunita**, [report stock at Asha](http://localhost:5173/shelters/sh-asha?stock=1). Enter 6 blankets on hand and 28 issued in seven days. Refresh Command Center to see about 36 hours of cover under **Shelters at risk**.
 4. As **Priya**, [claim the 12 blankets at Karol Bagh](http://localhost:5173/pickups?category=BLANKET&hub=cp-karol-bagh). Open [My Deliveries](http://localhost:5173/my), choose Asha, mark pickup and then delivery. As **Sunita**, [confirm receipt at Asha](http://localhost:5173/shelters/sh-asha) and check the [Impact Wall](http://localhost:5173/impact).
 
@@ -42,9 +50,12 @@ For photo intake, a mid-route change and a quantity correction, follow the [ship
 | Dev `dev` | `COLLECTION_ADMIN` | Saket Point (`cp-saket`) |
 | Sunita `sunita` | `SHELTER_COORD` | Asha (`sh-asha`) |
 | Imran `imran` | `SHELTER_COORD` | Roshni (`sh-roshni`) |
+| Ananya `hyd-ananya` | `COLLECTION_ADMIN` | Begumpet (`cp-begumpet`) |
+| Fatima `hyd-fatima` | `SHELTER_COORD` | Sahara Night Home (`sh-sahara-hyd`) |
+| Kiran `hyd-kiran` | `SHELTER_COORD` | Sneha Shelter (`sh-sneha`) |
 | Root `root` | `ADMIN` | All locations, volunteer actions and dispatch tools |
 
-Volunteers have seven navigation links. Staff have an eighth, **Command Center**. For a concurrent claim demo, select Priya in one tab and Aarav in another. The dev switcher gives `sessionStorage` priority for `blanketrun_dev_user`. Only one claim on the same bundle will succeed.
+Volunteers have eight navigation links. Staff have a ninth, **Command Center**. For a concurrent claim demo, select Priya in one tab and Aarav in another. The dev switcher gives `sessionStorage` priority for `blanketrun_dev_user`. Only one claim on the same bundle will succeed.
 
 ## Data and resets
 
@@ -53,9 +64,10 @@ Check `DYNAMODB_ENDPOINT` and `TABLE_PREFIX` before running data commands. **Res
 | Action | Effect |
 | --- | --- |
 | `npm run db:create` | Ensure the seven tables and their indexes exist |
-| `npm run db:seed` | Load [data/seed.json](data/seed.json), refresh weather and verify stock. Repeating this adds more bundles and requests. |
-| `npm run demo:reset` | Erase the configured data and reload the Delhi seed. Falls back to built-in fixtures if the seed files are missing. |
-| `npm run db:fixtures` or **Home → Demo & dispatch controls → Reset Demo Seed** | Erase the configured data and load [built-in fixtures](backend/src/lib/demo-fixtures.ts). This dataset differs from the walkthrough. |
+| `npm run db:seed` | Load [Delhi](data/seed.json) and [Hyderabad](data/hyderabad.json), refresh weather and verify stock. Repeating this adds more bundles and requests. |
+| `npm run db:hyderabad` | Add just the Hyderabad demo. Refuses existing Hyderabad locations, colliding location IDs or demo account IDs. |
+| `npm run demo:reset` | Erase the configured data and reload both city seeds. Falls back to built-in fixtures if the seed files are missing. |
+| `npm run db:fixtures` or **Home → Demo & dispatch controls → Reset Demo Seed** | Erase the configured data and load [built-in fixtures](backend/src/lib/demo-fixtures.ts). This includes both cities. The Delhi fixtures differ from the seed file. |
 | `npm run invariants` | Check stock and reservation consistency |
 | `npm run sweep` | Release expired claims. In-transit trips remain active. |
 | `npm run weather` | Refresh forecasts and Cold Night status using the configured weather provider |
@@ -92,7 +104,7 @@ DYNAMODB_ENDPOINT=http://localhost:8000 TABLE_PREFIX="blanketrun-test-$$-" \
   AUTH_MODE=dev WEATHER_MODE=fixture CLASSIFIER_MODE=mock NOTIFIER_MODE=inapp npm test
 ```
 
-The tests cover shared validation, concurrent claims, reservations, rerouting, expiry, receipts, impact, weather, stock risk and dashboard calculations. The production web build is written to `frontend/dist`.
+The tests cover shared validation, concurrent claims, reservations, rerouting, expiry, receipts, impact, weather, stock risk, dashboard calculations, city isolation and simulated routes. The production web build is written to `frontend/dist`.
 
 ## Configuration
 
@@ -102,6 +114,7 @@ The tests cover shared validation, concurrent claims, reservations, rerouting, e
 | --- | --- |
 | `DYNAMODB_ENDPOINT`, `TABLE_PREFIX` | Outside Lambda, an unset endpoint defaults to `http://localhost:8000`. An explicitly empty endpoint selects AWS. The default prefix is `blanketrun-dev-`. |
 | `AUTH_MODE=dev`, `VITE_AUTH_MODE=dev` | The account selector sends `x-dev-user`. Use dev auth only in a trusted local environment. |
+| `VITE_DEFAULT_CITY=Delhi` | Initial city before a user has saved a preference. Supported values are `Delhi` and `Hyderabad`. |
 | `PORT`, `VITE_API_URL` | API port 3001 and web client target `http://localhost:3001` |
 | `CLAIM_TTL_MINUTES=180`, `COLD_THRESHOLD_C=8` | Claim expiry window and Cold Night threshold |
 | `WEATHER_MODE=fixture` | Five-day demo forecast. Use `live` with the weather job for Open-Meteo readings. |
@@ -118,7 +131,7 @@ The tests cover shared validation, concurrent claims, reservations, rerouting, e
 | [backend/scripts](backend/scripts) | Table creation, seed data, stock checks, jobs and user provisioning |
 | [infra/template.yaml](infra/template.yaml) | AWS SAM resources and configuration |
 
-DynamoDB stores `Users`, `Locations`, `Bundles`, `Requests`, `Notifications`, `Activity` and `Weather`. Shelter stock reports live on location records.
+DynamoDB stores `Users`, `Locations`, `Bundles`, `Requests`, `Notifications`, `Activity` and `Weather`. Shelter stock reports live on location records. Legacy rows without a city belong to Delhi. Existing package names, AWS resource identifiers and authentication storage keys retain their original spelling. See [city boundaries](PROJECT_OVERVIEW.md#city-boundaries) for API details.
 
 ## AWS deployment notes
 

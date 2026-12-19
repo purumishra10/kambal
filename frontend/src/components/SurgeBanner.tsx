@@ -1,3 +1,4 @@
+import { useCity } from '../context/CityContext';
 import { CATEGORY_LABELS, type SurgeInfo } from '@blanket-run/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -55,9 +56,10 @@ export function PickupSurgeNeedsStrip({ surgeList }: { surgeList: SurgeInfo[] })
   const { devUserId } = useAuth();
   const coldShelters = surgeList.filter((s) => s.level === 'COLD_NIGHT');
 
+  const { city } = useCity();
   const openRequestsQuery = useQuery({
-    queryKey: ['requests', 'OPEN', devUserId],
-    queryFn: () => api.getRequests({ status: 'OPEN' }),
+    queryKey: ['requests', 'OPEN', devUserId, city],
+    queryFn: () => api.getRequests({ status: 'OPEN' }, city),
     enabled: coldShelters.length > 0,
   });
 

@@ -1,0 +1,145 @@
+/* Semantic surfaces shared by the shell, dispatch views and maps. */
+:root {
+  color-scheme: light;
+  --paper: #fffdf7;
+  --tint: #ecf3f5;
+  --text: #14283f;
+  --sub: #415a70;
+  --line: #17355526;
+  --green: #215d50;
+  --accent: var(--green);
+  --red: #a82e42;
+  --gold: #985714;
+  --active: #e1f1e8;
+  --canvas: #e1eff5;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --paper: #151517;
+  --tint: #212124;
+  --text: #fff8eb;
+  --sub: #c5c3bf;
+  --line: #fce4b42e;
+  --green: #9bdcba;
+  --red: #ffabb1;
+  --gold: #ffda80;
+  --accent: #ffcf59;
+  --active: #362a13;
+  --canvas: #060608;
+  --br-frost: var(--tint);
+  --br-midnight: #19191b;
+  --br-ivory: var(--canvas);
+  --br-pine: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body, .winter-shell, .home-main, .rail, .cc-paper, .run-card, .market-controls,
+  .leaflet-tile-pane, .top-strip, [class*="bg-ivory"], .place, .live-panel {
+    transition: background-color .28s, color .25s, border-color .25s, filter .35s;
+  }
+}
+[data-theme=dark] .winter-shell {
+  --ink: var(--text);
+  --berry: var(--red);
+  background: var(--canvas);
+}
+[data-theme=dark] .winter-world {
+  background:
+    radial-gradient(ellipse at 75% -25%, #ffbd5311, transparent 54%),
+    linear-gradient(180deg, #0c0c0f, var(--canvas) 46%, #111117);
+}
+[data-theme=dark] .winter-world::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 23% 30%, #fff3cb99 .7px, transparent 1.4px) 0 0 / 173px 151px,
+    radial-gradient(circle at 59% 83%, #f0eaff70 .6px, transparent 1.3px) 0 0 / 117px 107px;
+  mask-image: linear-gradient(black,transparent 93%);
+}
+[data-theme=dark] .landscape {opacity:.115; filter:saturate(.35)}
+[data-theme=dark] .bank {opacity:.12}
+[data-theme=dark] .winter-shell .home-main {background:linear-gradient(var(--canvas) 550px,transparent 950px)}
+[data-theme=dark] .hero {background:linear-gradient(#040407,#12121b 51%,#342c3b 71%,#ce8d50)}
+[data-theme=dark] .hero-actions a:not(:first-child) {background:#1b1919;border-color:#ffe2a86b}
+[data-theme=dark] .hero-copy h1 {text-shadow:0 3px 0 #0009}
+[data-theme=dark] :is(.impact-sky,.command-center .cc-sky) {
+  background:radial-gradient(ellipse at 85% 130%,#614529,transparent 60%),linear-gradient(#09090d,#1a1920);
+}
+[data-theme=dark] :is(.admin-tools,.served a,.bg-midnight,.bg-midnight-soft) {background-color:var(--tint)}
+[data-theme=dark] :is(.frost-alert,.route-title) {
+  background:linear-gradient(110deg,#111114,#29241c,#141414);
+  border-bottom:1px solid var(--line);
+}
+[data-theme=dark] .mast .lights {background:linear-gradient(#ffc96008,transparent)}
+[data-theme=dark] .mast .lights path {stroke:#675737}
+[data-theme=dark] .hearth {filter:drop-shadow(0 0 7px #ffbf62)}
+[data-theme=dark] :is(.bg-ivory,.bg-ivory-paper,[class*="bg-ivory-paper/"],[class*="bg-ivory/60"],.bg-white,.market-controls,.parcel,.run-card,.place,.place:nth-child(even),.receipt,.legend,.impact-totals>div,.cc-paper,.cc-modes,.skip) {
+  background-color: var(--paper); color: var(--text);
+}
+[data-theme=dark] :is(.bg-frost,.bg-frost-light,.bg-ivory-warm,[class*="bg-frost/"],[class*="bg-frost-light/"],.shelf>span,.cc-jump,.command-center .selector,.cc-timeline button,.bell:hover,.hover\:bg-frost-light:hover) {background-color:var(--tint)}
+[data-theme=dark] :is(.bg-frost-deep,.bg-midnight\/15,.bg-midnight\/20,.bg-midnight\/25,.bg-midnight\/35,.cc-track) {background-color:#505056}
+[data-theme=dark] :is(.text-midnight,.text-midnight-soft,.switcher>span,.account select,.bell,.text-midnight.hover\:text-pine) {color:var(--text)}
+[data-theme=dark] [class*="text-midnight-muted"] {color:var(--sub)}
+[data-theme=dark] :is(.text-pine,.text-pine-dark,.cc-link,.cc-hub,.hover\:text-pine:hover,.hover\:text-pine-dark:hover) {color:var(--green)}
+[data-theme=dark] :is(.text-cranberry,.text-cranberry-dark,.hover\:text-cranberry:hover) {color:var(--red)}
+[data-theme=dark] :is(.text-amber-gold-dark,.impact-totals strong) {color:var(--gold)}
+[data-theme=dark] :is(.bg-amber-gold,.bg-amber-gold-dark,.cc-action,.bg-amber-gold.text-midnight) {color:#14283f}
+[data-theme=dark] [class*="bg-amber-gold-soft"] {background-color:#3b2e1d}
+[data-theme=dark] [class*="bg-pine-soft"] {background-color:#18352b}
+[data-theme=dark] [class*="bg-cranberry-soft"] {background-color:#51283a}
+[data-theme=dark] :is([class*="border-midnight"],[class*="border-frost"],[class*="divide-midnight"]>*+*,.cc-paper,.cc-timeline button) {border-color:var(--line)}
+[data-theme=dark] :is(select,input,textarea,option) {color:var(--text);background-color:var(--canvas);border-color:#78746c}
+[data-theme=dark] button:disabled {opacity:.72}
+[data-theme=dark] :is(.selector>i,.command-center .cc-modes button[aria-pressed=true],.command-center .cc-timeline button[aria-pressed=true]) {
+  background:#614412; color:#fff4d0;
+}
+[data-theme=dark] :is(.cc-link,.cc-hub,.cc-live-link,.live-page .live-kicker,a.text-pine) {color:var(--gold)}
+[data-theme=dark] .command-center .cc-action {color:#221a0c}
+[data-theme=dark] :is(main a.bg-pine:not([style]),main button.bg-pine:enabled,.dispatch-action:enabled) {
+  background:var(--accent); color:#211907;
+}
+[data-theme=dark] :is(main a.bg-pine:not([style]),main button.bg-pine:enabled,.dispatch-action:enabled):hover {
+  background:#ffe39a; color:#120e06;
+}
+[data-theme=dark] .cc-toggle[aria-pressed=true] span {color:#102d2b}
+[data-theme=dark] .command-center .cc-stock {background:linear-gradient(110deg,var(--cloth),var(--paper) 80%);border-color:var(--line)}
+/* The snow and moving trail pick up moonlight on the delivery card. */
+[data-theme=dark] .run-card {
+  box-shadow:0 12px 35px #0005;
+  background:linear-gradient(125deg,#1b1a19,var(--paper) 45%);
+}
+[data-theme=dark] .run-card .bg-pine-soft\/45 {background:#282318;border-color:#ffce5b4a}
+[data-theme=dark] .journey {
+  --ridge:#393a49;
+  --hills:#565968;
+  --snow:#888d9c;
+  --road:#393b47;
+  --trail:var(--gold);
+  background:radial-gradient(ellipse at 65% 4%,#ffe5a31a,transparent 32%),linear-gradient(#06060b,#222334 48%,#121215 78%);
+  box-shadow:inset 0 0 0 1px #fff1;
+}
+[data-theme=dark] .journey .moonlight {display:inline;filter:drop-shadow(0 0 8px #ffda7580)}
+[data-theme=dark] .journey ol {padding-top:10px;background:#101012}
+[data-theme=dark] .journey:not(.interrupted) [aria-current] {color:var(--gold)}
+[data-theme=dark] .journey .text-pine:not([aria-current]) {color:#f3dc9c}
+[data-theme=dark] .segments:after {opacity:.3}
+[data-theme=dark] [data-kind=BLANKET] {--cloth:#522c40;--thread:#ffb2b9}
+[data-theme=dark] [data-kind=JACKET] {--cloth:#194541;--thread:#a8ebcc}
+[data-theme=dark] [data-kind=SWEATER] {--cloth:#503723;--thread:#ffd293}
+[data-theme=dark] [data-kind=SOCKS] {--cloth:#203e63;--thread:#bbdbff}
+[data-theme=dark] [data-kind=WOOLLEN_CAP] {--cloth:#433052;--thread:#eec5fb}
+[data-theme=dark] .parcel>button:enabled {color:#112237}
+[data-theme=dark] :is(.leaflet-container,.leaflet-popup-content-wrapper,.leaflet-popup-tip,.leaflet-bar a,.leaflet-control-attribution,.leaflet-tooltip) {
+  background:var(--paper)!important;color:var(--text)!important;border-color:var(--line);
+}
+[data-theme=dark] :is(.leaflet-control-attribution,.leaflet-popup-content-wrapper) a:not([style]) {color:var(--green)}
+[data-theme=dark] .leaflet-container a.leaflet-popup-close-button {color:var(--text)}
+[data-theme=dark] .leaflet-control-attribution a {text-decoration:underline}
+[data-theme=dark] .command-center .cc-need {background:var(--paper);border-color:var(--line)}
+[data-theme=dark] .journey [aria-current] {color:var(--red)}
+[data-theme=dark] .segments .bg-pine {background-color:#67c69b}
+[data-theme=dark] .impact-totals .text-amber-gold-dark {color:var(--gold)}
+[data-theme=dark] .command-center .cc-toggle span {border-color:#aa946b}
+[data-theme=dark] .leaflet-tile-pane {filter:invert(1) hue-rotate(180deg) brightness(1.1) contrast(.82) saturate(.75)}
+[data-theme=dark] .stats>a {background:none}
+[data-theme=dark] .stats>a+a {border-color:var(--line)}

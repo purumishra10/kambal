@@ -1,3 +1,4 @@
+import { CityQuerySchema } from './cities.js';
 import { z } from 'zod';
 import { DailyLowSchema, StockCountSchema } from './entities.js';
 import {
@@ -12,7 +13,7 @@ import {
 
 // ---- Request queries & bodies ----
 
-export const LocationsQuerySchema = z.object({
+export const LocationsQuerySchema = CityQuerySchema.extend({
   type: LocationTypeSchema.optional(),
 });
 export type LocationsQuery = z.infer<typeof LocationsQuerySchema>;
@@ -23,7 +24,7 @@ export const ReportStockBodySchema = StockCountSchema.extend({
 }).strict();
 export type ReportStockBody = z.infer<typeof ReportStockBodySchema>;
 
-export const BundlesQuerySchema = z.object({
+export const BundlesQuerySchema = CityQuerySchema.extend({
   status: BundleStatusSchema.optional(),
   collectionPointId: z.string().min(1).optional(),
   targetShelterId: z.string().min(1).optional(),
@@ -49,7 +50,7 @@ export const ConfirmReceiptBodySchema = z.object({
 });
 export type ConfirmReceiptBody = z.infer<typeof ConfirmReceiptBodySchema>;
 
-export const RequestsQuerySchema = z.object({
+export const RequestsQuerySchema = CityQuerySchema.extend({
   shelterId: z.string().min(1).optional(),
   status: RequestStatusSchema.optional(),
 });
@@ -81,7 +82,7 @@ export const PatchRequestBodySchema = z
   );
 export type PatchRequestBody = z.infer<typeof PatchRequestBodySchema>;
 
-export const ActivityQuerySchema = z.object({
+export const ActivityQuerySchema = CityQuerySchema.extend({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type ActivityQuery = z.infer<typeof ActivityQuerySchema>;

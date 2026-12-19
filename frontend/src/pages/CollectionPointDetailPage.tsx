@@ -1,3 +1,6 @@
+import { cityOf } from '@blanket-run/shared';
+import { OtherCity } from '../context/CityContext';
+import { useCity } from '../context/CityContext';
 import { Building } from '../components/illustrations/Building';
 import {
   CATEGORIES,
@@ -40,6 +43,7 @@ export function CollectionPointDetailPage({
   const [qty, setQty] = useState<number>(12);
   const [note, setNote] = useState<string>('');
 
+  const { city } = useCity();
   const cpQuery = useQuery({
     queryKey: ['location', id, devUserId],
     queryFn: () => api.getLocation(id),
@@ -47,13 +51,13 @@ export function CollectionPointDetailPage({
   });
 
   const summaryQuery = useQuery({
-    queryKey: ['inventory-summary', devUserId],
-    queryFn: () => api.getInventorySummary(),
+    queryKey: ['inventory-summary', devUserId, city],
+    queryFn: () => api.getInventorySummary(city),
   });
 
   const bundlesQuery = useQuery({
-    queryKey: ['bundles', 'cp', id, devUserId],
-    queryFn: () => api.getBundles({ collectionPointId: id }),
+    queryKey: ['bundles', 'cp', id, devUserId, city],
+    queryFn: () => api.getBundles({ collectionPointId: id }, city),
     enabled: Boolean(id),
     refetchInterval: 8_000,
   });
@@ -113,6 +117,7 @@ export function CollectionPointDetailPage({
   }
 
   const cp = cpQuery.data;
+  if (cityOf(cp) !== city) return <OtherCity city={cityOf(cp)} />;
 
   return (
     <div className="space-y-6">

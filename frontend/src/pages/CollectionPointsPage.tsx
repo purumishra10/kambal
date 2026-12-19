@@ -1,3 +1,4 @@
+import { useCity } from '../context/CityContext';
 import { Building } from '../components/illustrations/Building';
 import { CATEGORIES, CATEGORY_LABELS } from '@blanket-run/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -16,14 +17,15 @@ import { useAuth } from '../context/AuthContext';
 export function CollectionPointsPage() {
   const { devUserId, canManageCollectionPoint } = useAuth();
 
+  const { city } = useCity();
   const locationsQuery = useQuery({
-    queryKey: ['locations', 'COLLECTION_POINT', devUserId],
-    queryFn: () => api.getLocations('COLLECTION_POINT'),
+    queryKey: ['locations', 'COLLECTION_POINT', devUserId, city],
+    queryFn: () => api.getLocations(city, 'COLLECTION_POINT'),
   });
 
   const summaryQuery = useQuery({
-    queryKey: ['inventory-summary', devUserId],
-    queryFn: () => api.getInventorySummary(),
+    queryKey: ['inventory-summary', devUserId, city],
+    queryFn: () => api.getInventorySummary(city),
     refetchInterval: 10_000,
   });
 
@@ -69,7 +71,7 @@ export function CollectionPointsPage() {
         <EmptyState
           illustration={<DonationBoxIllustration className="w-14 h-14" />}
           title="No collection points configured"
-          description="Reset demo seed from the Home page to populate Delhi collection hubs."
+          description="No collection hubs are registered in this city yet."
         />
       ) : (
         <div className="places grid gap-6 md:grid-cols-2">

@@ -16,6 +16,7 @@
     "db:down": "docker compose down",
     "db:create": "npm --workspace @blanket-run/api run db:create",
     "db:seed": "npm --workspace @blanket-run/api run db:seed",
+    "db:hyderabad": "npm --workspace @blanket-run/api run db:seed -- --hyderabad",
     "db:fixtures": "npm --workspace @blanket-run/api run db:fixtures",
     "demo:reset": "npm --workspace @blanket-run/api run demo:reset",
     "sweep": "npm --workspace @blanket-run/api run sweep",

@@ -1,3 +1,5 @@
+import { cityOf } from '@blanket-run/shared';
+import { useCity } from '../context/CityContext';
 import { KnittedPattern, AmbientGlow } from '../components/illustrations/Winter';
 import {
   CATEGORIES,
@@ -49,32 +51,33 @@ export function HomePage({
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
+  const { city } = useCity();
   const summaryQuery = useQuery({
-    queryKey: ['inventory-summary', devUserId],
-    queryFn: () => api.getInventorySummary(),
+    queryKey: ['inventory-summary', devUserId, city],
+    queryFn: () => api.getInventorySummary(city),
     refetchInterval: 15_000,
   });
 
   const openRequestsQuery = useQuery({
-    queryKey: ['requests', 'OPEN', devUserId],
-    queryFn: () => api.getRequests({ status: 'OPEN' }),
+    queryKey: ['requests', 'OPEN', devUserId, city],
+    queryFn: () => api.getRequests({ status: 'OPEN' }, city),
     refetchInterval: 15_000,
   });
 
   const locationsQuery = useQuery({
-    queryKey: ['locations', 'ALL', devUserId],
-    queryFn: () => api.getLocations(),
+    queryKey: ['locations', 'ALL', devUserId, city],
+    queryFn: () => api.getLocations(city),
   });
 
   const claimedBundlesQuery = useQuery({
-    queryKey: ['bundles', 'CLAIMED', devUserId],
-    queryFn: () => api.getBundles({ status: 'CLAIMED' }),
+    queryKey: ['bundles', 'CLAIMED', devUserId, city],
+    queryFn: () => api.getBundles({ status: 'CLAIMED' }, city),
     refetchInterval: 15_000,
   });
 
   const inTransitBundlesQuery = useQuery({
-    queryKey: ['bundles', 'IN_TRANSIT', devUserId],
-    queryFn: () => api.getBundles({ status: 'IN_TRANSIT' }),
+    queryKey: ['bundles', 'IN_TRANSIT', devUserId, city],
+    queryFn: () => api.getBundles({ status: 'IN_TRANSIT' }, city),
     refetchInterval: 15_000,
   });
 
@@ -86,8 +89,8 @@ export function HomePage({
   });
 
   const activityQuery = useQuery({
-    queryKey: ['activity', devUserId],
-    queryFn: () => api.getActivity(8),
+    queryKey: ['activity', devUserId, city],
+    queryFn: () => api.getActivity(8, city),
     refetchInterval: 15_000,
   });
 
@@ -166,6 +169,7 @@ export function HomePage({
     (claimedBundlesQuery.data?.length ?? 0) + (inTransitBundlesQuery.data?.length ?? 0);
 
   const allLocations = locationsQuery.data ?? [];
+  const managedId = allLocations.find(loc => user?.locationIds.includes(loc.locationId))?.locationId;
   const shelterMap = useMemo(
     () => new Map(allLocations.filter((l) => l.type === 'SHELTER').map((s) => [s.locationId, s])),
     [allLocations],
@@ -203,28 +207,28 @@ export function HomePage({
       }} onPointerLeave={event=>event.currentTarget.style.setProperty('--wind','0px')}>
         <WinterNeighborhoodScene surgeActive={isColdNightSurge}/>
         <div className="hero-copy">
-          <p className="village-label"><SnowflakeIcon/> Delhi Night Shelter Network <SnowflakeIcon/></p>
+          <p className="village-label"><SnowflakeIcon/> {city} Night Shelter Network <SnowflakeIcon/></p>
           <h1>A little warmth<br/><em>goes a long way.</em></h1>
           <p className="hero-intro">{user?.role === 'COLLECTION_ADMIN'
             ? 'Sort and log winter donations for volunteers to collect.'
             : user?.role === 'SHELTER_COORD'
               ? 'Update your shelter’s needs and confirm incoming deliveries.'
-              : 'Bring blankets and winter clothing from local collection points to Delhi’s night shelters.'}</p>
+              : 'Bring blankets and winter clothing from local collection points to ' + city + '’s night shelters.'}</p>
           <div className="hero-actions">
             <Link to="/pickups">Find a pickup <span aria-hidden="true">→</span></Link>
             <Link to="/shelters">View shelters</Link>
             <Link to="/my">My deliveries {myActiveBundles.length > 0 && <b>({myActiveBundles.length})</b>}</Link>
-              {user?.role === 'COLLECTION_ADMIN' && user.locationIds[0] && (
+              {user?.role === 'COLLECTION_ADMIN' && managedId && (
                 <Link
-                  to={`/collection-points/${user.locationIds[0]}`}
+                  to={`/collection-points/${managedId}`}
                   className="min-h-[48px] inline-flex items-center justify-center rounded-xl bg-ivory text-midnight hover:bg-frost-light font-bold text-sm px-4 transition-colors"
                 >
                   Manage My Hub →
                 </Link>
               )}
-              {user?.role === 'SHELTER_COORD' && user.locationIds[0] && (
+              {user?.role === 'SHELTER_COORD' && managedId && (
                 <Link
-                  to={`/shelters/${user.locationIds[0]}`}
+                  to={`/shelters/${managedId}`}
                   className="min-h-[48px] inline-flex items-center justify-center rounded-xl bg-ivory text-midnight hover:bg-frost-light font-bold text-sm px-4 transition-colors"
                 >
                   Manage My Shelter →
@@ -255,7 +259,7 @@ export function HomePage({
             </div>
             <div className="space-y-1">
               <h2 className="font-display text-lg font-bold text-midnight">
-                Your Active Deliveries ({myActiveBundles.length})
+                Your Active Deliveries ({myActiveBundles.length}) · All cities
               </h2>
               {rerouteCount > 0 ? (
                 <p className="text-xs sm:text-sm font-semibold text-cranberry-dark">
@@ -265,12 +269,13 @@ export function HomePage({
               ) : (
                 <div className="flex flex-wrap gap-2 pt-0.5">
                   {myActiveBundles.map((b) => (
-                    <span
+                    <Link
+                      to={'/live?bundle=' + b.bundleId}
                       key={b.bundleId}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-ivory border border-midnight/12 px-2.5 py-1 text-xs font-semibold text-midnight"
                     >
-                      {formatCategoryQty(b.category, b.qty)} · <StatusBadge status={b.status} />
-                    </span>
+                      {cityOf(b)} · {formatCategoryQty(b.category, b.qty)} · <StatusBadge status={b.status} /> →
+                    </Link>
                   ))}
                 </div>
               )}

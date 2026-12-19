@@ -1,3 +1,4 @@
+import { useCity } from '../context/CityContext';
 import { Building } from '../components/illustrations/Building';
 import {
   CATEGORY_LABELS,
@@ -28,20 +29,21 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
   const filter: MapFilter = view === 'SHELTER' || view === 'COLLECTION_POINT' || view === 'URGENT' ? view : 'ALL';
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
 
+  const { city } = useCity();
   const locationsQuery = useQuery({
-    queryKey: ['locations', 'ALL', devUserId],
-    queryFn: () => api.getLocations(),
+    queryKey: ['locations', 'ALL', devUserId, city],
+    queryFn: () => api.getLocations(city),
   });
 
   const summaryQuery = useQuery({
-    queryKey: ['inventory-summary', devUserId],
-    queryFn: () => api.getInventorySummary(),
+    queryKey: ['inventory-summary', devUserId, city],
+    queryFn: () => api.getInventorySummary(city),
     refetchInterval: 10_000,
   });
 
   const openRequestsQuery = useQuery({
-    queryKey: ['requests', 'OPEN', devUserId],
-    queryFn: () => api.getRequests({ status: 'OPEN' }),
+    queryKey: ['requests', 'OPEN', devUserId, city],
+    queryFn: () => api.getRequests({ status: 'OPEN' }, city),
     refetchInterval: 10_000,
   });
 
@@ -89,7 +91,7 @@ export function MapPage({ surgeByShelter }: { surgeByShelter: Map<string, SurgeI
             Live Map
           </h1>
           <p className="text-sm text-midnight-muted mt-1">
-            Explore Delhi collection hubs and night shelters with real-time stock and urgency.
+            Explore {city} collection hubs and night shelters with real-time stock and urgency.
           </p>
         </div>
 

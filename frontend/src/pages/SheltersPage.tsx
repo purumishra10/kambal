@@ -1,3 +1,4 @@
+import { useCity } from '../context/CityContext';
 import { Building } from '../components/illustrations/Building';
 import { CATEGORY_LABELS, type ShelterRequest, type SurgeInfo } from '@blanket-run/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -18,14 +19,15 @@ import { useAuth } from '../context/AuthContext';
 export function SheltersPage({ surgeByShelter }: { surgeByShelter?: Map<string, SurgeInfo> }) {
   const { devUserId, canManageShelter } = useAuth();
 
+  const { city } = useCity();
   const sheltersQuery = useQuery({
-    queryKey: ['locations', 'SHELTER', devUserId],
-    queryFn: () => api.getLocations('SHELTER'),
+    queryKey: ['locations', 'SHELTER', devUserId, city],
+    queryFn: () => api.getLocations(city, 'SHELTER'),
   });
 
   const requestsQuery = useQuery({
-    queryKey: ['requests', 'OPEN', devUserId],
-    queryFn: () => api.getRequests({ status: 'OPEN' }),
+    queryKey: ['requests', 'OPEN', devUserId, city],
+    queryFn: () => api.getRequests({ status: 'OPEN' }, city),
     refetchInterval: 10_000,
   });
 

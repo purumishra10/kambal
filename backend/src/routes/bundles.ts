@@ -1,3 +1,4 @@
+import { cityOf } from '@blanket-run/shared';
 import { TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import {
   AssignBundleBodySchema,
@@ -53,7 +54,7 @@ export function registerBundleRoutes(router: Router): void {
       items = items.filter((b) => b.targetShelterId === parsed.targetShelterId);
     }
 
-    return items;
+    return parsed.city ? items.filter(item => cityOf(item) === parsed.city) : items;
   });
 
   router.get('/bundles/:id', async ({ event, params }) => {
@@ -80,6 +81,7 @@ export function registerBundleRoutes(router: Router): void {
 
     const now = new Date().toISOString();
     const bundle: Bundle = {
+      city: cityOf(cp),
       bundleId: ulid(),
       collectionPointId: body.collectionPointId,
       category: body.category,
@@ -94,6 +96,7 @@ export function registerBundleRoutes(router: Router): void {
 
     await putBundle(bundle);
     await writeActivity({
+      city: bundle.city,
       type: 'BUNDLE_CREATED',
       actorId: user.userId,
       actorName: user.name,
@@ -133,6 +136,7 @@ export function registerBundleRoutes(router: Router): void {
       );
 
       await writeActivity({
+        city: existing.city,
         type: 'BUNDLE_CANCELLED',
         actorId: user.userId,
         actorName: user.name,
@@ -193,6 +197,7 @@ export function registerBundleRoutes(router: Router): void {
       const claimed = res.Attributes as Bundle;
       const cp = await getLocationById(claimed.collectionPointId);
       await writeActivity({
+        city: claimed.city,
         type: 'BUNDLE_CLAIMED',
         actorId: user.userId,
         actorName: user.name,
@@ -231,6 +236,7 @@ export function registerBundleRoutes(router: Router): void {
     });
 
     await writeActivity({
+      city: released.city,
       type: 'BUNDLE_RELEASED',
       actorId: user.userId,
       actorName: user.name,
@@ -264,6 +270,14 @@ export function registerBundleRoutes(router: Router): void {
     if (bundle.claimedBy !== user.userId) {
       throw conflictError('INVALID_STATE', 'Bundle must be claimed by you before assigning');
     }
+    // Never trust the client's selected city for a reservation.
+    const [origin, shelter] = await Promise.all([
+      getLocationById(bundle.collectionPointId), getLocationById(req.shelterId),
+    ]);
+    if (origin?.type !== 'COLLECTION_POINT' || shelter?.type !== 'SHELTER' ||
+        cityOf(origin) !== cityOf(shelter) || cityOf(bundle) !== cityOf(origin) || cityOf(req) !== cityOf(shelter)) {
+      throw conflictError('INVALID_STATE', 'Bundle and shelter must belong to the same city');
+    }
     if (req.category !== bundle.category) {
       throw conflictError(
         'INVALID_STATE',
@@ -283,9 +297,10 @@ export function registerBundleRoutes(router: Router): void {
                 UpdateExpression:
                   'SET requestId = :rid, targetShelterId = :sid, assignedAt = :now, rerouteNeeded = :false, updatedAt = :now REMOVE rerouteReason',
                 ConditionExpression:
-                  'attribute_exists(bundleId) AND claimedBy = :caller AND (#status = :claimed OR #status = :inTransit) AND attribute_not_exists(requestId)',
+                  'attribute_exists(bundleId) AND claimedBy = :caller AND (#status = :claimed OR #status = :inTransit) AND attribute_not_exists(requestId) AND collectionPointId = :origin',
                 ExpressionAttributeNames: { '#status': 'status' },
                 ExpressionAttributeValues: {
+                  ':origin': origin.locationId,
                   ':rid': req.requestId,
                   ':sid': req.shelterId,
                   ':now': now,
@@ -302,13 +317,14 @@ export function registerBundleRoutes(router: Router): void {
                 Key: { requestId: req.requestId },
                 UpdateExpression: 'SET updatedAt = :now ADD qtyReserved :qty, qtyOpen :negQty',
                 ConditionExpression:
-                  'attribute_exists(requestId) AND #status = :open AND category = :cat AND qtyOpen > :zero',
+                  'attribute_exists(requestId) AND #status = :open AND category = :cat AND qtyOpen > :zero AND shelterId = :sid',
                 ExpressionAttributeNames: { '#status': 'status' },
                 ExpressionAttributeValues: {
                   ':now': now,
                   ':qty': bundle.qty,
                   ':negQty': -bundle.qty,
                   ':open': 'OPEN',
+                  ':sid': shelter.locationId,
                   ':cat': bundle.category,
                   ':zero': 0,
                 },
@@ -334,12 +350,10 @@ export function registerBundleRoutes(router: Router): void {
       throw err;
     }
 
-    const [updatedBundle, shelter] = await Promise.all([
-      getBundleById(bundleId, true),
-      getLocationById(req.shelterId),
-    ]);
+    const updatedBundle = await getBundleById(bundleId, true);
 
     await writeActivity({
+      city: bundle.city,
       type: 'BUNDLE_ASSIGNED',
       actorId: user.userId,
       actorName: user.name,
@@ -379,6 +393,7 @@ export function registerBundleRoutes(router: Router): void {
       const updated = res.Attributes as Bundle;
       const cp = await getLocationById(updated.collectionPointId);
       await writeActivity({
+        city: updated.city,
         type: 'BUNDLE_PICKED_UP',
         actorId: user.userId,
         actorName: user.name,
@@ -520,6 +535,7 @@ export function registerBundleRoutes(router: Router): void {
     ]);
 
     await writeActivity({
+      city: current.city,
       type: 'BUNDLE_DELIVERED',
       actorId: user.userId,
       actorName: user.name,
@@ -653,6 +669,7 @@ export function registerBundleRoutes(router: Router): void {
       }
 
       await writeActivity({
+        city: bundle.city,
         type: 'DISCREPANCY',
         actorId: user.userId,
         actorName: user.name,
@@ -667,6 +684,7 @@ export function registerBundleRoutes(router: Router): void {
       });
     } else {
       await writeActivity({
+        city: bundle.city,
         type: 'DELIVERY_CONFIRMED',
         actorId: user.userId,
         actorName: user.name,

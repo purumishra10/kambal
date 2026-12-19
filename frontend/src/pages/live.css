@@ -1,0 +1,60 @@
+.live-page {padding-top:10px}
+.live-head,.play-controls,.route-title,.trip-numbers,.trip-feed li {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.live-head {margin-bottom:20px;flex-wrap:wrap}
+.live-head h1 {font-weight:800;font-size:clamp(30px,3vw,42px);letter-spacing:-.035em}
+.live-head label,.play-controls label {font-size:12px;font-weight:700;max-width:100%;min-width:0;color:var(--sub)}
+.live-page select {background:var(--paper);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:10px;min-height:44px}
+.live-head select {margin-top:5px;display:block;width:min(420px,100%);font-size:13px}
+.live-grid {display:grid;grid-template-columns:minmax(0,1.78fr) minmax(310px,1fr);gap:18px;align-items:start}
+.live-panel {min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:22px;box-shadow:0 10px 30px #07193014;overflow:hidden}
+.route-title {padding:14px 18px;background:linear-gradient(120deg,#133052,#285565);color:#fff7e2;font-size:12px}
+.route-title span {border:1px solid #ffd88677;color:#ffda93;padding:6px 10px;border-radius:24px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.delivery-map {height:clamp(320px,45vh,510px);width:100%;z-index:0}
+.route-van svg {filter:drop-shadow(0 0 2px white) drop-shadow(0 4px 4px #14223766)}
+.playback,.dispatch-panel,.trip-feed {padding:20px}
+.trip-numbers div,.route-stops div {font-size:12px;font-weight:600;color:var(--sub)}
+.trip-numbers strong,.route-stops strong {display:block;font:700 clamp(18px,1.7vw,25px) Fraunces,Georgia,serif;color:var(--text);font-variant-numeric:tabular-nums}
+.playback progress {width:100%;height:10px;accent-color:#259171;display:block;margin:14px auto 16px}
+.play-controls {justify-content:flex-start;flex-wrap:wrap;gap:8px}
+.play-controls button,.dispatch-action {padding:10px 16px;border-radius:12px;font-size:13px;font-weight:800;min-height:44px}
+.play-controls button {background:var(--tint)}
+.play-controls button:first-child {background:#ffd082;color:#192a41;min-width:94px}
+.play-controls label {margin-left:auto}
+.play-controls button:disabled,.dispatch-action:disabled {opacity:.6;cursor:not-allowed}
+.play-note,.dispatch-panel p {font-size:12px;line-height:1.65;color:var(--sub)}
+.play-note {margin-top:12px}
+.trip-side {min-width:0;display:grid;gap:16px}
+.dispatch-panel {display:grid;gap:12px}
+.live-page .live-kicker {font-size:10px;text-transform:uppercase;font-weight:800;letter-spacing:.13em;color:var(--green)}
+.live-panel h2 {font-size:21px;font-weight:800}
+.route-stops {display:grid;gap:14px;border-block:1px dashed var(--line);padding:14px 0}
+.route-stops div {padding-left:24px;position:relative}
+.route-stops strong {font-size:16px;margin-top:3px}
+.route-stops div:before {content:'';position:absolute;left:1px;top:6px;background:var(--green);border-radius:50%;width:11px;height:11px}
+.route-stops div+div:before {background:var(--red)}
+.route-stops div:first-child:after {content:'';position:absolute;border-left:2px dotted var(--line);left:6px;top:19px;bottom:-18px}
+.dispatch-action {background:#216452;color:white}
+.dispatch-action:hover {background:#164839}
+.cc-live-link {font-size:13px;color:var(--green);font-weight:800;padding:10px 0;text-decoration:underline;text-underline-offset:4px}
+.route-alert {padding:12px;border-radius:14px;color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent)}
+.trip-feed li {padding:10px 0;border-bottom:1px solid var(--line);font-size:12px}
+.trip-feed time {font-size:10px;white-space:nowrap;color:var(--sub)}
+@media(max-width:1110px) and (min-width:960px), (max-width:760px){
+  .live-grid {grid-template-columns:1fr}
+  .delivery-map {height:290px}
+  .live-head label {width:100%}
+  .live-head select {width:100%}
+}
+@media(max-width:480px){
+  .playback,.dispatch-panel,.trip-feed {padding:14px}
+  .play-controls button {padding:8px 9px}
+  .trip-numbers div,.route-title {font-size:11px}
+  .play-controls label {display:flex;flex-direction:column;font-size:10px}
+  .play-controls select {padding:4px}
+  .route-title {padding:10px}
+}
+.live-head select {text-overflow:ellipsis}
+.playback progress {background:var(--tint);border-radius:10px;overflow:hidden;border:0}
+.playback progress::-webkit-progress-bar {background:var(--tint)}
+.playback progress::-webkit-progress-value {background:linear-gradient(90deg,#219681,#59c492);border-radius:10px}
+.playback progress::-moz-progress-bar {background:#259171}

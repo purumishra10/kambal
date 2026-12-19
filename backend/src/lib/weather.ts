@@ -1,4 +1,4 @@
-import type { DailyLow, Location, SurgeInfo, WeatherRecord } from '@blanket-run/shared';
+import type { City, DailyLow, Location, SurgeInfo, WeatherRecord } from '@blanket-run/shared';
 import { getConfig } from './config.js';
 import { getNotifier } from './notifier.js';
 import { computeSurgeLevel } from './operations.js';
@@ -19,7 +19,7 @@ export interface ForecastReading {
 }
 
 export interface WeatherClient {
-  fetchTonightMinC(shelter: Pick<Location, 'locationId' | 'lat' | 'lng'>): Promise<ForecastReading>;
+  fetchTonightMinC(shelter: Pick<Location, 'locationId' | 'city' | 'lat' | 'lng'>): Promise<ForecastReading>;
 }
 
 function delhiDate(offset = 0) {
@@ -34,15 +34,15 @@ function fixtureLows(base: number): DailyLow[] {
 
 export class FixtureWeatherClient implements WeatherClient {
   async fetchTonightMinC(
-    shelter: Pick<Location, 'locationId' | 'lat' | 'lng'>,
+    shelter: Pick<Location, 'locationId' | 'city' | 'lat' | 'lng'>,
   ): Promise<ForecastReading> {
     const today = delhiDate();
-    // Deterministic mild-to-cool winter temperatures by location hash (9.5C - 13.5C)
+    // Deterministic mild-to-cool winter temperatures by location hash
     let hash = 0;
     for (let i = 0; i < shelter.locationId.length; i++) {
       hash = (hash * 31 + shelter.locationId.charCodeAt(i)) % 100;
     }
-    const forecastMinC = Math.round((9.5 + (hash % 40) / 10) * 10) / 10;
+    const forecastMinC = Math.round(((shelter.city === 'Hyderabad' ? 13 : 9.5) + (hash % 40) / 10) * 10) / 10;
     return {
       forecastMinC,
       forecastDate: today,
@@ -54,7 +54,7 @@ export class FixtureWeatherClient implements WeatherClient {
 
 export class OpenMeteoClient implements WeatherClient {
   async fetchTonightMinC(
-    shelter: Pick<Location, 'locationId' | 'lat' | 'lng'>,
+    shelter: Pick<Location, 'locationId' | 'city' | 'lat' | 'lng'>,
   ): Promise<ForecastReading> {
     const url = new URL('https://api.open-meteo.com/v1/forecast');
     url.searchParams.set('latitude', String(shelter.lat));
@@ -127,8 +127,8 @@ export function toSurgeInfo(shelter: Location, record?: WeatherRecord): SurgeInf
   };
 }
 
-export async function refreshAllShelterWeather(): Promise<SurgeInfo[]> {
-  const shelters = await listLocations('SHELTER');
+export async function refreshAllShelterWeather(city?: City): Promise<SurgeInfo[]> {
+  const shelters = await listLocations('SHELTER', city);
   const client = getWeatherClient();
   const notifier = getNotifier();
   const results: SurgeInfo[] = [];
@@ -159,6 +159,7 @@ export async function refreshAllShelterWeather(): Promise<SurgeInfo[]> {
         message: `Cold night tonight near ${shelter.name} (${Math.round(nextInfo.forecastMinC)}C). Shelter needs escalated to HIGH urgency.`,
       });
       await writeActivity({
+        city: shelter.city,
         type: 'COLD_NIGHT_ALERT',
         actorId: 'weather-monitor',
         actorName: 'Weather Monitor',
@@ -171,8 +172,8 @@ export async function refreshAllShelterWeather(): Promise<SurgeInfo[]> {
   return results;
 }
 
-export async function getSurgeList(): Promise<SurgeInfo[]> {
-  const [shelters, records] = await Promise.all([listLocations('SHELTER'), listWeather()]);
+export async function getSurgeList(city?: City): Promise<SurgeInfo[]> {
+  const [shelters, records] = await Promise.all([listLocations('SHELTER', city), listWeather()]);
   const recordMap = new Map(records.map((r) => [r.locationId, r]));
 
   return shelters.map((shelter) => toSurgeInfo(shelter, recordMap.get(shelter.locationId)));
@@ -226,6 +227,7 @@ export async function applySurgeOverride(
   }
 
   await writeActivity({
+    city: shelter.city,
     type: 'SURGE_OVERRIDE',
     actorId: actor.userId,
     actorName: actor.name,

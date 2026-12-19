@@ -7,6 +7,6 @@ export function registerActivityRoutes(router: Router): void {
   router.get('/activity', async ({ event, query }) => {
     await getUser(event);
     const parsed = ActivityQuerySchema.parse(query);
-    return listActivity(parsed.limit);
+    return listActivity(parsed.limit, parsed.city);
   });
 }

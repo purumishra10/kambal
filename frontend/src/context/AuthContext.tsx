@@ -24,6 +24,9 @@ export const PRESET_DEV_USERS: PresetDevUser[] = [
   { userId: 'dev', label: 'Dev · Saket Admin', role: 'COLLECTION_ADMIN' },
   { userId: 'sunita', label: 'Sunita · Asha Shelter Coord', role: 'SHELTER_COORD' },
   { userId: 'imran', label: 'Imran · Roshni Shelter Coord', role: 'SHELTER_COORD' },
+  { userId: 'hyd-ananya', label: 'Ananya · Begumpet Admin', role: 'COLLECTION_ADMIN' },
+  { userId: 'hyd-fatima', label: 'Fatima · Sahara Coordinator', role: 'SHELTER_COORD' },
+  { userId: 'hyd-kiran', label: 'Kiran · Sneha Coordinator', role: 'SHELTER_COORD' },
   { userId: 'root', label: 'Root · System Admin', role: 'ADMIN' },
 ];
 

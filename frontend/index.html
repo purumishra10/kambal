@@ -3,7 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Blanket Run · Every Donation, To the Right Door</title>
+    <link rel="icon" type="image/svg+xml" href="/kambal.svg" />
+    <script>
+      // Resolve the palette before the first paint.
+      const savedTheme = localStorage.getItem('kambal-theme');
+      document.documentElement.dataset.theme = savedTheme === 'dark' || savedTheme === 'light'
+        ? savedTheme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    </script>
+    <title>Kambal · Every Donation, To the Right Door</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

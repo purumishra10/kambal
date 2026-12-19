@@ -1,3 +1,4 @@
+import { useCity } from '../context/CityContext';
 import { KnittedPattern, AmbientGlow } from '../components/illustrations/Winter';
 import { Bow } from '../components/illustrations/WinterIcons';
 import {
@@ -49,15 +50,16 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [conflictBanner, setConflictBanner] = useState<string | null>(null);
 
+  const { city } = useCity();
   const bundlesQuery = useQuery({
-    queryKey: ['bundles', 'AVAILABLE', devUserId],
-    queryFn: () => api.getBundles({ status: 'AVAILABLE' }),
+    queryKey: ['bundles', 'AVAILABLE', devUserId, city],
+    queryFn: () => api.getBundles({ status: 'AVAILABLE' }, city),
     refetchInterval: 5_000,
   });
 
   const cpQuery = useQuery({
-    queryKey: ['locations', 'COLLECTION_POINT', devUserId],
-    queryFn: () => api.getLocations('COLLECTION_POINT'),
+    queryKey: ['locations', 'COLLECTION_POINT', devUserId, city],
+    queryFn: () => api.getLocations(city, 'COLLECTION_POINT'),
   });
 
   const cpMap = useMemo(() => {
@@ -207,7 +209,7 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
       {user && !canActAsVolunteer && (
         <div className="rounded-2xl bg-frost-light border border-frost-deep px-4 py-3.5 text-xs sm:text-sm text-midnight">
           Signed in as <strong>{user.name}</strong> ({user.role}).{' '}
-          {authMode === 'dev' ? 'Switch to a volunteer in the top bar to claim bundles.' :
+          {authMode === 'dev' ? 'Switch to a volunteer in the sidebar to claim bundles.' :
             'Sign in with a volunteer account to claim bundles.'}
         </div>
       )}
@@ -223,6 +225,7 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
         <h2 className="text-2xl font-bold" id="claimed-title">Bundle claimed!</h2>
         <p className="my-3">Choose a shelter for {formatCategoryQty(claimed.category,claimed.qty)}.</p>
         <Link className="block rounded-lg bg-pine text-ivory font-bold p-3" to="/my">Continue to My Deliveries →</Link>
+        <Link className="cc-live-link block" to={'/live?bundle=' + claimed.bundleId}>Open Live Delivery →</Link>
         <button className="mt-3 min-h-11" onClick={()=>receipt.current?.close()}>Keep browsing</button>
       </dialog>}
       <div className="market-controls">
@@ -344,7 +347,7 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
                     ? 'Claiming bundle…'
                     : canActAsVolunteer
                       ? `Claim ${formatCategoryQty(bundle.category, bundle.qty)}`
-                      : 'Switch to Volunteer role to claim'}
+                      : 'Volunteer account required'}
                 </button>
               </article>
             );

@@ -1,8 +1,7 @@
+import { cityOf } from '@blanket-run/shared';
+import { SeedFileSchema, hyderabad, type SeedFile } from '../src/lib/seed-data.js';
+export { SeedFileSchema, type SeedFile };
 import {
-  CategorySchema,
-  LocationSchema,
-  RoleSchema,
-  UrgencySchema,
   type Bundle,
   type Location,
   type ShelterRequest,
@@ -12,9 +11,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ulid } from 'ulid';
-import { z } from 'zod';
 import { verifyInvariants } from '../src/lib/invariants.js';
 import {
+  getUserById,
+  listLocations,
   putBundle,
   putLocation,
   putRequest,
@@ -24,54 +24,45 @@ import {
 import { ensureTables } from '../src/lib/tables.js';
 import { refreshAllShelterWeather } from '../src/lib/weather.js';
 
-const SeedUserSchema = z.object({
-  userId: z.string().min(1),
-  name: z.string().min(1),
-  role: RoleSchema,
-  locationIds: z.array(z.string()).default([]),
-});
-
-const SeedBundleSchema = z.object({
-  collectionPointId: z.string().min(1),
-  category: CategorySchema,
-  qty: z.number().int().min(1).max(200),
-  note: z.string().optional(),
-  createdBy: z.string().min(1).default('meera'),
-});
-
-const SeedRequestSchema = z.object({
-  shelterId: z.string().min(1),
-  category: CategorySchema,
-  qtyRequested: z.number().int().min(1).max(500),
-  urgency: UrgencySchema,
-  note: z.string().optional(),
-});
-
-export const SeedFileSchema = z.object({
-  locations: z.array(LocationSchema).min(1),
-  users: z.array(SeedUserSchema).min(1),
-  bundles: z.array(SeedBundleSchema),
-  requests: z.array(SeedRequestSchema),
-});
-
-export type SeedFile = z.infer<typeof SeedFileSchema>;
-
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_SEED_PATH = resolve(__dirname, '../../data/seed.json');
 
 export function loadSeedFile(seedPath = DEFAULT_SEED_PATH): SeedFile {
   const raw = readFileSync(seedPath, 'utf-8');
-  return SeedFileSchema.parse(JSON.parse(raw));
+  const data = SeedFileSchema.parse(JSON.parse(raw));
+  if (seedPath === DEFAULT_SEED_PATH) {
+    data.locations.push(...hyderabad.locations);
+    data.users.push(...hyderabad.users);
+    data.bundles.push(...hyderabad.bundles);
+    data.requests.push(...hyderabad.requests);
+  }
+  return data;
 }
 
-export async function runSeed(seedPath = DEFAULT_SEED_PATH): Promise<{
+export async function runSeed(seedPath = DEFAULT_SEED_PATH, addHyderabad = false): Promise<{
   users: number;
   locations: number;
   bundles: number;
   requests: number;
 }> {
   await ensureTables();
-  const data = loadSeedFile(seedPath);
+  if (addHyderabad) {
+    const existing = await listLocations();
+    const ids = new Set(hyderabad.locations.map(loc => loc.locationId));
+    if (existing.some(loc => loc.city === 'Hyderabad' || ids.has(loc.locationId))) {
+      throw new Error('Hyderabad already has locations. Refusing to duplicate the demo inventory.');
+    }
+    if ((await Promise.all(hyderabad.users.map(u => getUserById(u.userId)))).some(Boolean)) {
+      throw new Error('A Hyderabad demo user ID is already in use. No records changed.');
+    }
+  }
+  const data = addHyderabad ? hyderabad : loadSeedFile(seedPath);
+  const byId = new Map(data.locations.map(loc => [loc.locationId, loc]));
+  if (byId.size !== data.locations.length ||
+      data.bundles.some(b => byId.get(b.collectionPointId)?.type !== 'COLLECTION_POINT') ||
+      data.requests.some(r => byId.get(r.shelterId)?.type !== 'SHELTER')) {
+    throw new Error('Seed locations must have unique IDs and valid references');
+  }
   const now = new Date().toISOString();
 
   const locations: Location[] = data.locations;
@@ -87,6 +78,7 @@ export async function runSeed(seedPath = DEFAULT_SEED_PATH): Promise<{
     const seed = data.bundles[i]!;
     const ts = new Date(Date.now() - (data.bundles.length - i) * 60_000).toISOString();
     const bundle: Bundle = {
+      city: cityOf(byId.get(seed.collectionPointId)!),
       bundleId: ulid(),
       collectionPointId: seed.collectionPointId,
       category: seed.category,
@@ -105,6 +97,7 @@ export async function runSeed(seedPath = DEFAULT_SEED_PATH): Promise<{
     const seed = data.requests[i]!;
     const ts = new Date(Date.now() - (data.requests.length - i) * 45_000).toISOString();
     const req: ShelterRequest = {
+      city: cityOf(byId.get(seed.shelterId)!),
       requestId: ulid(),
       shelterId: seed.shelterId,
       category: seed.category,
@@ -121,14 +114,15 @@ export async function runSeed(seedPath = DEFAULT_SEED_PATH): Promise<{
     await putRequest(req);
   }
 
-  await refreshAllShelterWeather();
-
-  await writeActivity({
-    type: 'SEED_LOADED',
-    actorId: 'root',
-    actorName: 'Root',
-    summary: `Official seed loaded: ${locations.length} locations, ${data.bundles.length} bundles, ${data.requests.length} shelter requests`,
-  });
+  await refreshAllShelterWeather(addHyderabad ? 'Hyderabad' : undefined);
+  for (const city of new Set(locations.map(cityOf))) {
+    const ids = new Set(locations.filter(loc => cityOf(loc) === city).map(loc => loc.locationId));
+    await writeActivity({
+      city, type: 'SEED_LOADED', actorId: 'root', actorName: 'Root',
+      summary: city + ' demo loaded · ' + data.bundles.filter(b => ids.has(b.collectionPointId)).length +
+        ' bundles · ' + data.requests.filter(r => ids.has(r.shelterId)).length + ' shelter requests',
+    });
+  }
 
   const report = await verifyInvariants();
   if (!report.ok) {
@@ -151,9 +145,9 @@ const isEntrypoint =
     resolve(fileURLToPath(import.meta.url)).toLowerCase();
 
 if (isEntrypoint) {
-  runSeed()
+  runSeed(DEFAULT_SEED_PATH, process.argv.includes('--hyderabad'))
     .then((counts) => {
-      console.log('Seeded Blanket Run from data/seed.json:', counts);
+      console.log('Seeded Kambal demo:', counts);
     })
     .catch((err) => {
       console.error('Failed to seed database:', err);
