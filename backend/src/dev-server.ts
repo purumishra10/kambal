@@ -1,8 +1,12 @@
 import type { APIGatewayProxyEventV2 } from 'aws-lambda';
 import express, { type Express } from 'express';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handler } from './handlers/api.js';
 import { getConfig } from './lib/config.js';
+import { loadDemoFixtures } from './lib/demo-fixtures.js';
+import { listLocations } from './lib/repos.js';
+import { ensureTables } from './lib/tables.js';
 
 export function createDevApp(): Express {
   const app = express();
@@ -76,10 +80,33 @@ export function createDevApp(): Express {
   return app;
 }
 
-const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+async function bootstrapLocalDev(): Promise<void> {
+  const cfg = getConfig();
+  if (!cfg.dynamodbEndpoint) return;
+  try {
+    await ensureTables();
+    const existing = await listLocations();
+    if (existing.length === 0) {
+      const counts = await loadDemoFixtures({ wipeFirst: false });
+      console.log('Auto-seeded empty local DynamoDB:', counts);
+    }
+  } catch (err: unknown) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+    if (code === 'ECONNREFUSED') {
+      console.warn(`Warning: DynamoDB Local not reachable at ${cfg.dynamodbEndpoint}. Run "npm run db:up" to start Docker.`);
+    } else {
+      console.warn('Warning: Local DB bootstrap skipped:', err instanceof Error ? err.message : err);
+    }
+  }
+}
+
+const isMain =
+  Boolean(process.argv[1]) &&
+  resolve(fileURLToPath(import.meta.url)).toLowerCase() === resolve(process.argv[1]).toLowerCase();
 if (isMain) {
   const { port } = getConfig();
   const app = createDevApp();
+  void bootstrapLocalDev();
   app.listen(port, () => {
     console.log(`Kambal API dev server listening on http://localhost:${port}`);
   });

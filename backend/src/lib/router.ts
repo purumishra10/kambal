@@ -150,11 +150,24 @@ export class Router {
         });
       }
 
+      const errCode = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (errCode === 'ECONNREFUSED') {
+        const endpoint = getConfig().dynamodbEndpoint ?? 'DynamoDB';
+        console.error(`Database connection refused (${endpoint}). Ensure Docker / DynamoDB Local is running.`);
+        return jsonResponse(503, {
+          error: {
+            code: 'INTERNAL_ERROR',
+            message: `Database unreachable (${endpoint}). Run "npm run db:up" to start DynamoDB Local.`,
+          },
+        });
+      }
+
       console.error('Unhandled API error:', err);
+      const rawMsg = err instanceof Error ? err.message.trim() : '';
       return jsonResponse(500, {
         error: {
           code: 'INTERNAL_ERROR',
-          message: err instanceof Error ? err.message : 'Internal server error',
+          message: rawMsg || 'Internal server error',
         },
       });
     }

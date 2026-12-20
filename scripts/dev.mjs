@@ -1,17 +1,19 @@
 import { spawn } from 'node:child_process';
+import { dirname, resolve } from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
-const isWin = process.platform === 'win32';
-const npmCmd = isWin ? 'npm.cmd' : 'npm';
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const nodeBin = process.execPath;
 
 const procs = [
-  spawn(npmCmd, ['--workspace', '@blanket-run/api', 'run', 'dev'], {
+  spawn(nodeBin, [resolve(root, 'node_modules/tsx/dist/cli.mjs'), 'watch', 'src/dev-server.ts'], {
+    cwd: resolve(root, 'backend'),
     stdio: 'inherit',
-    shell: isWin,
   }),
-  spawn(npmCmd, ['--workspace', '@blanket-run/web', 'run', 'dev'], {
+  spawn(nodeBin, [resolve(root, 'node_modules/vite/bin/vite.js')], {
+    cwd: resolve(root, 'frontend'),
     stdio: 'inherit',
-    shell: isWin,
   }),
 ];
 
