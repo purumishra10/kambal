@@ -127,22 +127,24 @@ export function Layout({ topBanner, isColdNightSurge }: {
     </nav>
     <div className="rail-base">
       <ThemeToggle {...theme}/>
-      <div className="account-stage">
-        <button
-          className="initial"
-          tabIndex={small ? 0 : -1}
-          aria-hidden={!small}
-          onClick={toggle}
-          aria-label="Expand profile controls"
-          title={user?.name ?? 'Account'}
-        >
-          {user?.name.charAt(0) ?? '♙'}
-        </button>
-        <div className="profile" aria-hidden={small}>
-          <small>{user?.role.replaceAll('_',' ').toLowerCase() ?? 'Account'}</small>
-          <DevUserSwitcher/>
+      {!(authMode === 'cognito' && !user) && (
+        <div className="account-stage">
+          <button
+            className="initial"
+            tabIndex={small ? 0 : -1}
+            aria-hidden={!small}
+            onClick={toggle}
+            aria-label="Expand profile controls"
+            title={user?.name ?? 'Account'}
+          >
+            {user?.name.charAt(0) ?? '♙'}
+          </button>
+          <div className="profile" aria-hidden={small}>
+            <small>{user?.role.replaceAll('_',' ').toLowerCase() ?? 'Account'}</small>
+            <DevUserSwitcher/>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   </div>;
 

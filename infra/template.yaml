@@ -548,12 +548,10 @@ Resources:
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
-        Format: esm
+        Format: cjs
         Minify: true
         Sourcemap: true
         Target: node20
-        OutExtension:
-          - .js=.mjs
         EntryPoints:
           - src/handlers/api.ts
 
@@ -584,12 +582,10 @@ Resources:
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
-        Format: esm
+        Format: cjs
         Minify: true
         Sourcemap: true
         Target: node20
-        OutExtension:
-          - .js=.mjs
         EntryPoints:
           - src/handlers/sweeper.ts
 
@@ -620,12 +616,10 @@ Resources:
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
-        Format: esm
+        Format: cjs
         Minify: true
         Sourcemap: true
         Target: node20
-        OutExtension:
-          - .js=.mjs
         EntryPoints:
           - src/handlers/weather.ts
 
