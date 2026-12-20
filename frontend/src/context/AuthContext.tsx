@@ -7,7 +7,6 @@ import {
   getCognitoIdToken,
   isCognitoConfigured,
   signOutCognito,
-  startCognitoSignIn,
 } from '../lib/cognitoAuth';
 
 export interface PresetDevUser {
@@ -39,6 +38,11 @@ interface AuthContextValue {
   canManageCollectionPoint: (locationId: string) => boolean;
   canManageShelter: (locationId: string) => boolean;
   canActAsVolunteer: boolean;
+  authModalOpen: boolean;
+  authModalTab: 'login' | 'signup';
+  openAuthModal: (tab?: 'login' | 'signup') => void;
+  closeAuthModal: () => void;
+  completeDirectSignIn: () => Promise<void>;
   signIn: () => Promise<void>;
   signOut: () => void;
 }
@@ -50,6 +54,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [devUserId, setDevUserIdState] = useState<string>(() => getActiveDevUser());
   const [cognitoReady, setCognitoReady] = useState<boolean>(authMode === 'dev');
   const [hasCognitoToken, setHasCognitoToken] = useState<boolean>(false);
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [authModalTab, setAuthModalTab] = useState<'login' | 'signup'>('login');
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -90,9 +96,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void queryClient.invalidateQueries();
   };
 
+  const openAuthModal = (tab: 'login' | 'signup' = 'login') => {
+    setAuthModalTab(tab);
+    setAuthModalOpen(true);
+  };
+
+  const closeAuthModal = () => {
+    setAuthModalOpen(false);
+  };
+
+  const completeDirectSignIn = async () => {
+    setBearerTokenGetter(getCognitoIdToken);
+    setHasCognitoToken(true);
+    setCognitoReady(true);
+    await queryClient.invalidateQueries();
+  };
+
   const signIn = async () => {
     if (authMode === 'cognito' && isCognitoConfigured()) {
-      await startCognitoSignIn();
+      openAuthModal('login');
     }
   };
 
@@ -133,6 +155,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         canManageCollectionPoint,
         canManageShelter,
         canActAsVolunteer,
+        authModalOpen,
+        authModalTab,
+        openAuthModal,
+        closeAuthModal,
+        completeDirectSignIn,
         signIn,
         signOut,
       }}

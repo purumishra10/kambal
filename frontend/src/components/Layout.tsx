@@ -5,6 +5,7 @@ import { ThemeToggle, useTheme } from './ThemeToggle';
 import { WinterBackground, FestiveLights } from './illustrations/Winter';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { CognitoAuthModal } from './CognitoAuthModal';
 import { DevUserSwitcher } from './DevUserSwitcher';
 import { SnowflakeIcon } from './illustrations/WinterIcons';
 import { NotificationBell } from './NotificationBell';
@@ -59,7 +60,7 @@ export function Layout({ topBanner, isColdNightSurge }: {
   const prevStageLeft = useRef<number | null>(null);
   const location = useLocation();
   const { city } = useCity();
-  const { user, authMode, isLoading, signIn } = useAuth();
+  const { user, authMode, isLoading, openAuthModal } = useAuth();
   const visible = routes.filter(r => r.to !== '/command-center' || canViewCommandCenter(user?.role));
   const active = visible.find(r => r.end ? location.pathname === '/' : location.pathname.startsWith(r.to))?.label;
   const small = collapsed && !mobile;
@@ -179,13 +180,22 @@ export function Layout({ topBanner, isColdNightSurge }: {
             {mobile && <ThemeToggle {...theme}/>}
             {user&&<Saathi key={user.userId+city}/>}
             {authMode === 'cognito' && !user && !isLoading && (
-              <button
-                type="button"
-                onClick={() => void signIn()}
-                className="min-h-[44px] rounded-xl bg-amber-gold hover:bg-amber-gold/90 px-3.5 text-xs sm:text-sm font-bold text-midnight"
-              >
-                Sign in
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('signup')}
+                  className="min-h-[44px] rounded-xl border border-midnight/15 bg-ivory-paper hover:bg-frost-light px-3 text-xs sm:text-sm font-semibold text-midnight"
+                >
+                  Sign up
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('login')}
+                  className="min-h-[44px] rounded-xl bg-amber-gold hover:bg-amber-gold/90 px-3.5 text-xs sm:text-sm font-bold text-midnight"
+                >
+                  Log in
+                </button>
+              </>
             )}
             <NotificationBell/>
           </div>
@@ -212,10 +222,17 @@ export function Layout({ topBanner, isColdNightSurge }: {
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => void signIn()}
+                  onClick={() => openAuthModal('login')}
                   className="min-h-[44px] rounded-xl bg-amber-gold hover:bg-amber-gold/90 px-5 text-sm font-bold text-midnight shadow-sm"
                 >
-                  Sign in with AWS Cognito
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('signup')}
+                  className="min-h-[44px] rounded-xl border border-midnight/15 bg-ivory-paper hover:bg-frost-light px-4 text-sm font-semibold text-midnight"
+                >
+                  Sign up
                 </button>
                 <Link
                   to="/impact"
@@ -234,5 +251,6 @@ export function Layout({ topBanner, isColdNightSurge }: {
         <strong className="font-display">Kambal</strong> · Winter Hacks 2026 · Community shelter dispatch
       </footer>
     </div>
+    <CognitoAuthModal />
   </div>;
 }

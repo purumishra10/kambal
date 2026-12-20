@@ -17,14 +17,44 @@ interface StoredCognitoTokens {
 function getCognitoConfig() {
   const domain = (import.meta.env.VITE_COGNITO_DOMAIN || '').replace(/\/$/, '');
   const clientId = import.meta.env.VITE_COGNITO_CLIENT_ID || '';
+  const userPoolId = import.meta.env.VITE_COGNITO_USER_POOL_ID || '';
+  const region = userPoolId.includes('_') ? userPoolId.split('_')[0]! : 'ap-southeast-2';
+  const idpEndpoint = `https://cognito-idp.${region}.amazonaws.com/`;
   const redirectUri =
     typeof window !== 'undefined' ? `${window.location.origin}/` : 'http://localhost:5173/';
-  return { domain, clientId, redirectUri };
+  return { domain, clientId, userPoolId, region, idpEndpoint, redirectUri };
 }
 
 export function isCognitoConfigured(): boolean {
-  const { domain, clientId } = getCognitoConfig();
-  return Boolean(domain && clientId);
+  const { clientId } = getCognitoConfig();
+  return Boolean(clientId);
+}
+
+interface CognitoErrorPayload {
+  __type?: string;
+  message?: string;
+  Message?: string;
+}
+
+async function callCognitoIdp<T>(action: string, payload: Record<string, unknown>): Promise<T> {
+  const { idpEndpoint } = getCognitoConfig();
+  const res = await fetch(idpEndpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-amz-json-1.1',
+      'X-Amz-Target': `AWSCognitoIdentityProviderService.${action}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = (await res.json().catch(() => ({}))) as T & CognitoErrorPayload;
+  if (!res.ok) {
+    const rawMsg = data.message || data.Message || `Authentication failed (${res.status})`;
+    const err = new Error(rawMsg) as Error & { code?: string };
+    err.code = data.__type?.split('#').pop();
+    throw err;
+  }
+  return data;
 }
 
 function base64UrlEncode(bytes: Uint8Array): string {
@@ -120,42 +150,133 @@ export async function getCognitoIdToken(): Promise<string | null> {
     return stored.idToken;
   }
 
-  const { domain, clientId } = getCognitoConfig();
-  if (!stored.refreshToken || !domain || !clientId) {
+  const { clientId } = getCognitoConfig();
+  if (!stored.refreshToken || !clientId) {
     return null;
   }
 
-  const body = new URLSearchParams({
-    grant_type: 'refresh_token',
-    client_id: clientId,
-    refresh_token: stored.refreshToken,
-  });
+  try {
+    const data = await callCognitoIdp<{
+      AuthenticationResult?: {
+        IdToken?: string;
+        AccessToken?: string;
+        ExpiresIn?: number;
+      };
+    }>('InitiateAuth', {
+      AuthFlow: 'REFRESH_TOKEN_AUTH',
+      ClientId: clientId,
+      AuthParameters: {
+        REFRESH_TOKEN: stored.refreshToken,
+      },
+    });
 
-  const res = await fetch(`${domain}/oauth2/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: body.toString(),
-  });
+    const auth = data.AuthenticationResult;
+    if (!auth?.IdToken || !auth?.AccessToken) {
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      return null;
+    }
 
-  if (!res.ok) {
+    const refreshed: StoredCognitoTokens = {
+      idToken: auth.IdToken,
+      accessToken: auth.AccessToken,
+      refreshToken: stored.refreshToken,
+      expiresAt: Date.now() + (auth.ExpiresIn ?? 3600) * 1000,
+    };
+    saveStoredTokens(refreshed);
+    return refreshed.idToken;
+  } catch {
     window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     return null;
   }
+}
 
-  const data = (await res.json()) as {
-    id_token: string;
-    access_token: string;
-    expires_in?: number;
-  };
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  const { clientId } = getCognitoConfig();
+  if (!clientId) {
+    throw new Error('Cognito client ID is not configured.');
+  }
 
-  const refreshed: StoredCognitoTokens = {
-    idToken: data.id_token,
-    accessToken: data.access_token,
-    refreshToken: stored.refreshToken,
-    expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000,
-  };
-  saveStoredTokens(refreshed);
-  return refreshed.idToken;
+  const data = await callCognitoIdp<{
+    AuthenticationResult?: {
+      IdToken?: string;
+      AccessToken?: string;
+      RefreshToken?: string;
+      ExpiresIn?: number;
+    };
+    ChallengeName?: string;
+  }>('InitiateAuth', {
+    AuthFlow: 'USER_PASSWORD_AUTH',
+    ClientId: clientId,
+    AuthParameters: {
+      USERNAME: email.trim().toLowerCase(),
+      PASSWORD: password,
+    },
+  });
+
+  if (data.ChallengeName) {
+    throw new Error(`Additional authentication step required (${data.ChallengeName}).`);
+  }
+
+  const auth = data.AuthenticationResult;
+  if (!auth?.IdToken || !auth?.AccessToken) {
+    throw new Error('Cognito did not return valid session tokens.');
+  }
+
+  saveStoredTokens({
+    idToken: auth.IdToken,
+    accessToken: auth.AccessToken,
+    refreshToken: auth.RefreshToken,
+    expiresAt: Date.now() + (auth.ExpiresIn ?? 3600) * 1000,
+  });
+}
+
+export async function signUpWithEmail(
+  name: string,
+  email: string,
+  password: string,
+): Promise<{ userConfirmed: boolean }> {
+  const { clientId } = getCognitoConfig();
+  if (!clientId) {
+    throw new Error('Cognito client ID is not configured.');
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const data = await callCognitoIdp<{ UserConfirmed?: boolean }>('SignUp', {
+    ClientId: clientId,
+    Username: normalizedEmail,
+    Password: password,
+    UserAttributes: [
+      { Name: 'email', Value: normalizedEmail },
+      { Name: 'name', Value: name.trim() },
+    ],
+  });
+
+  return { userConfirmed: Boolean(data.UserConfirmed) };
+}
+
+export async function confirmSignUpCode(email: string, code: string): Promise<void> {
+  const { clientId } = getCognitoConfig();
+  if (!clientId) {
+    throw new Error('Cognito client ID is not configured.');
+  }
+
+  await callCognitoIdp('ConfirmSignUp', {
+    ClientId: clientId,
+    Username: email.trim().toLowerCase(),
+    ConfirmationCode: code.trim(),
+  });
+}
+
+export async function resendSignUpCode(email: string): Promise<void> {
+  const { clientId } = getCognitoConfig();
+  if (!clientId) {
+    throw new Error('Cognito client ID is not configured.');
+  }
+
+  await callCognitoIdp('ResendConfirmationCode', {
+    ClientId: clientId,
+    Username: email.trim().toLowerCase(),
+  });
 }
 
 export async function startCognitoSignIn(): Promise<void> {
@@ -180,14 +301,11 @@ export async function startCognitoSignIn(): Promise<void> {
 
 export function signOutCognito(): void {
   if (typeof window === 'undefined') return;
+  const stored = readStoredTokens();
   window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   window.sessionStorage.removeItem(VERIFIER_STORAGE_KEY);
 
-  const { domain, clientId, redirectUri } = getCognitoConfig();
-  if (domain && clientId) {
-    const logoutUrl = new URL(`${domain}/logout`);
-    logoutUrl.searchParams.set('client_id', clientId);
-    logoutUrl.searchParams.set('logout_uri', redirectUri);
-    window.location.assign(logoutUrl.toString());
+  if (stored?.accessToken) {
+    void callCognitoIdp('GlobalSignOut', { AccessToken: stored.accessToken }).catch(() => {});
   }
 }
