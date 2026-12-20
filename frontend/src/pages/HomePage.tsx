@@ -25,6 +25,7 @@ import {
 } from '../components/illustrations/WinterIcons';
 import { WinterNeighborhoodScene } from '../components/illustrations/WinterNeighborhoodScene';
 import { NeighborhoodMap } from '../components/map/MapPanel';
+import { DemoTraceStudio } from '../components/DemoTraceStudio';
 import { RequestProgressBar } from '../components/RequestProgressBar';
 import {
   EmptyState,
@@ -619,7 +620,9 @@ export function HomePage({
               </>
             )}
             {adminExtraControls}
-          </div></details>
+          </div>
+          <DemoTraceStudio />
+          </details>
         )}
       </div>
     </>

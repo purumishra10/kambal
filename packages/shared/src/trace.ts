@@ -1,0 +1,323 @@
+import { z } from 'zod';
+import { CitySchema } from './cities.js';
+import { BundleStatusSchema, CategorySchema, RequestStatusSchema, UrgencySchema } from './enums.js';
+
+export const BundleSelectorSchema = z.object({
+  alias: z.string().min(1).optional(),
+  bundleId: z.string().min(1).optional(),
+  collectionPointId: z.string().min(1).optional(),
+  category: CategorySchema.optional(),
+  status: BundleStatusSchema.optional(),
+  minQty: z.number().int().min(1).optional(),
+});
+export type BundleSelector = z.infer<typeof BundleSelectorSchema>;
+
+export const RequestSelectorSchema = z.object({
+  alias: z.string().min(1).optional(),
+  requestId: z.string().min(1).optional(),
+  shelterId: z.string().min(1).optional(),
+  category: CategorySchema.optional(),
+  status: RequestStatusSchema.optional(),
+});
+export type RequestSelector = z.infer<typeof RequestSelectorSchema>;
+
+export const DemoTraceStepSchema = z.discriminatedUnion('op', [
+  z.object({
+    op: z.literal('RESET_DEMO'),
+    actor: z.string().min(1).default('root'),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(500),
+  }),
+  z.object({
+    op: z.literal('SURGE_OVERRIDE'),
+    actor: z.string().min(1).default('root'),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(700),
+    locationId: z.string().min(1),
+    minC: z.number().min(-50).max(50).nullable(),
+  }),
+  z.object({
+    op: z.literal('CREATE_BUNDLE'),
+    actor: z.string().min(1),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(700),
+    saveAs: z.string().min(1).optional(),
+    collectionPointId: z.string().min(1),
+    category: CategorySchema,
+    qty: z.number().int().min(1).max(200),
+    note: z.string().optional(),
+  }),
+  z.object({
+    op: z.literal('CREATE_REQUEST'),
+    actor: z.string().min(1),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(700),
+    saveAs: z.string().min(1).optional(),
+    shelterId: z.string().min(1),
+    category: CategorySchema,
+    qtyRequested: z.number().int().min(1).max(500),
+    urgency: UrgencySchema,
+    note: z.string().optional(),
+  }),
+  z.object({
+    op: z.literal('CLAIM_BUNDLE'),
+    actor: z.string().min(1),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(800),
+    saveAs: z.string().min(1).optional(),
+    bundle: BundleSelectorSchema,
+  }),
+  z.object({
+    op: z.literal('ASSIGN_BUNDLE'),
+    actor: z.string().min(1),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(800),
+    bundle: BundleSelectorSchema,
+    request: RequestSelectorSchema,
+  }),
+  z.object({
+    op: z.literal('PICKUP_BUNDLE'),
+    actor: z.string().min(1),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(800),
+    bundle: BundleSelectorSchema,
+  }),
+  z.object({
+    op: z.literal('PATCH_REQUEST'),
+    actor: z.string().min(1),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(900),
+    request: RequestSelectorSchema,
+    qtyRequested: z.number().int().min(0).max(500).optional(),
+    urgency: UrgencySchema.optional(),
+    status: z.literal('CANCELLED').optional(),
+    note: z.string().optional(),
+  }),
+  z.object({
+    op: z.literal('DELIVER_BUNDLE'),
+    actor: z.string().min(1),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(900),
+    bundle: BundleSelectorSchema,
+  }),
+  z.object({
+    op: z.literal('RELEASE_BUNDLE'),
+    actor: z.string().min(1),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(700),
+    bundle: BundleSelectorSchema,
+  }),
+  z.object({
+    op: z.literal('CONFIRM_RECEIPT'),
+    actor: z.string().min(1),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(800),
+    bundle: BundleSelectorSchema,
+    receivedQty: z.number().int().min(0).max(200),
+  }),
+  z.object({
+    op: z.literal('REPORT_STOCK'),
+    actor: z.string().min(1),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(700),
+    shelterId: z.string().min(1),
+    category: CategorySchema,
+    onHand: z.number().int().min(0).max(1_000_000),
+    issuedLast7Days: z.number().int().min(0).max(1_000_000),
+  }),
+  z.object({
+    op: z.literal('RUN_SWEEP'),
+    actor: z.string().min(1).default('root'),
+    label: z.string().min(1),
+    delayMs: z.number().int().min(0).max(30_000).default(600),
+  }),
+]);
+export type DemoTraceStep = z.infer<typeof DemoTraceStepSchema>;
+
+export const DemoTraceFileSchema = z.object({
+  version: z.literal(1),
+  id: z.string().min(1),
+  name: z.string().min(1),
+  city: CitySchema.optional(),
+  description: z.string().min(1),
+  recordedAt: z.string(),
+  resetBeforeReplay: z.boolean().default(true),
+  steps: z.array(DemoTraceStepSchema).min(1).max(200),
+});
+export type DemoTraceFile = z.infer<typeof DemoTraceFileSchema>;
+
+export const DELHI_CRISIS_TRACE: DemoTraceFile = {
+  version: 1,
+  id: 'delhi-cold-night-crisis',
+  name: 'Delhi Cold-Night Surge, Reroute & Receipt Audit',
+  city: 'Delhi',
+  description:
+    'Simulates a 3°C cold-night surge, donation intake at Karol Bagh, volunteer pickup, mid-route cancellation at Asha, live reroute to Roshni, delivery with receipt shortfall discrepancy, and shelter stock reporting.',
+  recordedAt: '2026-12-20T14:00:00.000Z',
+  resetBeforeReplay: true,
+  steps: [
+    {
+      op: 'SURGE_OVERRIDE',
+      actor: 'root',
+      label: 'Cold-Night Surge hits Paharganj (3°C override at Asha)',
+      delayMs: 750,
+      locationId: 'sh-asha',
+      minC: 3,
+    },
+    {
+      op: 'CREATE_BUNDLE',
+      actor: 'meera',
+      label: 'Meera logs 12 donated blankets at Karol Bagh Point',
+      delayMs: 750,
+      saveAs: 'karol-blankets',
+      collectionPointId: 'cp-karol-bagh',
+      category: 'BLANKET',
+      qty: 12,
+      note: 'Evening cold-wave intake batch',
+    },
+    {
+      op: 'CLAIM_BUNDLE',
+      actor: 'priya',
+      label: 'Priya claims 12 blankets from Karol Bagh',
+      delayMs: 800,
+      saveAs: 'priya-run',
+      bundle: { alias: 'karol-blankets' },
+    },
+    {
+      op: 'ASSIGN_BUNDLE',
+      actor: 'priya',
+      label: 'Priya reserves trip for Asha Night Shelter',
+      delayMs: 800,
+      bundle: { alias: 'priya-run' },
+      request: { shelterId: 'sh-asha', category: 'BLANKET', status: 'OPEN' },
+    },
+    {
+      op: 'PICKUP_BUNDLE',
+      actor: 'priya',
+      label: 'Priya marks bundle picked up — van now in transit',
+      delayMs: 850,
+      bundle: { alias: 'priya-run' },
+    },
+    {
+      op: 'PATCH_REQUEST',
+      actor: 'sunita',
+      label: 'Sunita cancels Asha blanket need mid-route (triggers reroute alert)',
+      delayMs: 950,
+      request: { shelterId: 'sh-asha', category: 'BLANKET', status: 'OPEN' },
+      status: 'CANCELLED',
+    },
+    {
+      op: 'ASSIGN_BUNDLE',
+      actor: 'priya',
+      label: 'Priya reroutes displaced van to Roshni Basera',
+      delayMs: 850,
+      bundle: { alias: 'priya-run' },
+      request: { shelterId: 'sh-roshni', category: 'BLANKET', status: 'OPEN' },
+    },
+    {
+      op: 'DELIVER_BUNDLE',
+      actor: 'priya',
+      label: 'Priya completes blanket handoff at Roshni Basera',
+      delayMs: 850,
+      bundle: { alias: 'priya-run' },
+    },
+    {
+      op: 'CONFIRM_RECEIPT',
+      actor: 'imran',
+      label: 'Imran confirms 10 of 12 blankets arrived (flags shortfall discrepancy)',
+      delayMs: 850,
+      bundle: { alias: 'priya-run' },
+      receivedQty: 10,
+    },
+    {
+      op: 'REPORT_STOCK',
+      actor: 'sunita',
+      label: 'Sunita reports physical stock at Asha (6 on hand, 28 issued/7d → 36h risk)',
+      delayMs: 750,
+      shelterId: 'sh-asha',
+      category: 'BLANKET',
+      onHand: 6,
+      issuedLast7Days: 28,
+    },
+  ],
+};
+
+export const HYDERABAD_REROUTE_TRACE: DemoTraceFile = {
+  version: 1,
+  id: 'hyderabad-live-reroute',
+  name: 'Hyderabad Begumpet → Sahara → Sneha Live Reroute',
+  city: 'Hyderabad',
+  description:
+    'Replays the Hyderabad multi-city scenario: 5°C cold surge at Sahara Night Home, pickup at Begumpet, displacement when Sahara withdraws its blanket request, reroute to Sneha Shelter, and verified receipt.',
+  recordedAt: '2026-12-20T14:30:00.000Z',
+  resetBeforeReplay: true,
+  steps: [
+    {
+      op: 'SURGE_OVERRIDE',
+      actor: 'root',
+      label: 'Cold-Night Surge override (5°C) at Sahara Night Home',
+      delayMs: 700,
+      locationId: 'sh-sahara-hyd',
+      minC: 5,
+    },
+    {
+      op: 'CLAIM_BUNDLE',
+      actor: 'priya',
+      label: 'Priya claims blankets at Begumpet hub',
+      delayMs: 800,
+      saveAs: 'hyd-run',
+      bundle: { collectionPointId: 'cp-begumpet', category: 'BLANKET', status: 'AVAILABLE' },
+    },
+    {
+      op: 'ASSIGN_BUNDLE',
+      actor: 'priya',
+      label: 'Priya reserves trip for Sahara Night Home',
+      delayMs: 800,
+      bundle: { alias: 'hyd-run' },
+      request: { shelterId: 'sh-sahara-hyd', category: 'BLANKET', status: 'OPEN' },
+    },
+    {
+      op: 'PICKUP_BUNDLE',
+      actor: 'priya',
+      label: 'Priya marks pickup at Begumpet — van enters transit',
+      delayMs: 850,
+      bundle: { alias: 'hyd-run' },
+    },
+    {
+      op: 'PATCH_REQUEST',
+      actor: 'hyd-fatima',
+      label: 'Fatima cancels Sahara blanket request while Priya is en route',
+      delayMs: 950,
+      request: { shelterId: 'sh-sahara-hyd', category: 'BLANKET', status: 'OPEN' },
+      status: 'CANCELLED',
+    },
+    {
+      op: 'ASSIGN_BUNDLE',
+      actor: 'priya',
+      label: 'Priya reroutes van to Sneha Shelter',
+      delayMs: 850,
+      bundle: { alias: 'hyd-run' },
+      request: { shelterId: 'sh-sneha', category: 'BLANKET', status: 'OPEN' },
+    },
+    {
+      op: 'DELIVER_BUNDLE',
+      actor: 'priya',
+      label: 'Priya records delivery at Sneha Shelter',
+      delayMs: 850,
+      bundle: { alias: 'hyd-run' },
+    },
+    {
+      op: 'CONFIRM_RECEIPT',
+      actor: 'hyd-kiran',
+      label: 'Kiran verifies full blanket receipt at Sneha Shelter',
+      delayMs: 750,
+      bundle: { alias: 'hyd-run' },
+      receivedQty: 10,
+    },
+  ],
+};
+
+export const BUILTIN_DEMO_TRACES: DemoTraceFile[] = [
+  DELHI_CRISIS_TRACE,
+  HYDERABAD_REROUTE_TRACE,
+];

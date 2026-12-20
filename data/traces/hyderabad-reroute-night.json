@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "id": "hyderabad-live-reroute",
+  "name": "Hyderabad Begumpet → Sahara → Sneha Live Reroute",
+  "city": "Hyderabad",
+  "description": "Replays the Hyderabad multi-city scenario: 5°C cold surge at Sahara Night Home, pickup at Begumpet, displacement when Sahara withdraws its blanket request, reroute to Sneha Shelter, and verified receipt.",
+  "recordedAt": "2026-12-20T14:30:00.000Z",
+  "resetBeforeReplay": true,
+  "steps": [
+    {
+      "op": "SURGE_OVERRIDE",
+      "actor": "root",
+      "label": "Cold-Night Surge override (5°C) at Sahara Night Home",
+      "delayMs": 700,
+      "locationId": "sh-sahara-hyd",
+      "minC": 5
+    },
+    {
+      "op": "CLAIM_BUNDLE",
+      "actor": "priya",
+      "label": "Priya claims blankets at Begumpet hub",
+      "delayMs": 800,
+      "saveAs": "hyd-run",
+      "bundle": { "collectionPointId": "cp-begumpet", "category": "BLANKET", "status": "AVAILABLE" }
+    },
+    {
+      "op": "ASSIGN_BUNDLE",
+      "actor": "priya",
+      "label": "Priya reserves trip for Sahara Night Home",
+      "delayMs": 800,
+      "bundle": { "alias": "hyd-run" },
+      "request": { "shelterId": "sh-sahara-hyd", "category": "BLANKET", "status": "OPEN" }
+    },
+    {
+      "op": "PICKUP_BUNDLE",
+      "actor": "priya",
+      "label": "Priya marks pickup at Begumpet — van enters transit",
+      "delayMs": 850,
+      "bundle": { "alias": "hyd-run" }
+    },
+    {
+      "op": "PATCH_REQUEST",
+      "actor": "hyd-fatima",
+      "label": "Fatima cancels Sahara blanket request while Priya is en route",
+      "delayMs": 950,
+      "request": { "shelterId": "sh-sahara-hyd", "category": "BLANKET", "status": "OPEN" },
+      "status": "CANCELLED"
+    },
+    {
+      "op": "ASSIGN_BUNDLE",
+      "actor": "priya",
+      "label": "Priya reroutes van to Sneha Shelter",
+      "delayMs": 850,
+      "bundle": { "alias": "hyd-run" },
+      "request": { "shelterId": "sh-sneha", "category": "BLANKET", "status": "OPEN" }
+    },
+    {
+      "op": "DELIVER_BUNDLE",
+      "actor": "priya",
+      "label": "Priya records delivery at Sneha Shelter",
+      "delayMs": 850,
+      "bundle": { "alias": "hyd-run" }
+    },
+    {
+      "op": "CONFIRM_RECEIPT",
+      "actor": "hyd-kiran",
+      "label": "Kiran verifies full blanket receipt at Sneha Shelter",
+      "delayMs": 750,
+      "bundle": { "alias": "hyd-run" },
+      "receivedQty": 10
+    }
+  ]
+}

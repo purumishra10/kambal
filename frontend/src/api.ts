@@ -45,9 +45,11 @@ import {
   type SurgeInfo,
   type SurgeOverrideBody,
   type SweepResponse,
+  type TraceTransport,
   type User,
 } from '@blanket-run/shared';
 import { z } from 'zod';
+import { captureMutationIntoTrace } from './lib/demoTrace';
 
 export const DEV_USER_STORAGE_KEY = 'blanketrun_dev_user';
 
@@ -114,6 +116,8 @@ async function request<T>(
     body?: unknown;
     query?: Record<string, string | number | boolean | undefined>;
     schema?: z.ZodType<T, z.ZodTypeDef, any>;
+    actorOverride?: string;
+    skipTraceRecord?: boolean;
   } = {},
 ): Promise<T> {
   const url = new URL(`${API_BASE_URL}${path}`);
@@ -129,8 +133,9 @@ async function request<T>(
     'Content-Type': 'application/json',
   };
 
+  const actor = opts.actorOverride ?? activeDevUserId;
   if (AUTH_MODE === 'dev') {
-    headers['x-dev-user'] = activeDevUserId;
+    headers['x-dev-user'] = actor;
   } else if (bearerTokenGetter) {
     const token = await bearerTokenGetter();
     if (token) {
@@ -138,8 +143,9 @@ async function request<T>(
     }
   }
 
+  const method = opts.method ?? 'GET';
   const res = await fetch(url.toString(), {
-    method: opts.method ?? 'GET',
+    method,
     headers,
     ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
   });
@@ -164,11 +170,38 @@ async function request<T>(
     );
   }
 
-  if (opts.schema) {
-    return opts.schema.parse(json);
+  const parsedResult = opts.schema ? opts.schema.parse(json) : (json as T);
+
+  if (!opts.skipTraceRecord && method !== 'GET') {
+    captureMutationIntoTrace({
+      actor,
+      method,
+      path,
+      body: opts.body,
+      response: parsedResult,
+    });
   }
-  return json as T;
+
+  return parsedResult;
 }
+
+export const browserTraceTransport: TraceTransport = {
+  call<T = unknown>(opts: {
+    actor: string;
+    method: 'GET' | 'POST' | 'PATCH';
+    path: string;
+    query?: Record<string, string | undefined>;
+    body?: unknown;
+  }): Promise<T> {
+    return request<T>(opts.path, {
+      method: opts.method,
+      query: opts.query,
+      body: opts.body,
+      actorOverride: opts.actor,
+      skipTraceRecord: true,
+    });
+  },
+};
 
 export const api = {
   ask: (city:City,question:string) => request('/saathi',{method:'POST',body:{city,question},schema:AnswerSchema}),

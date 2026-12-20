@@ -22,6 +22,7 @@
     "db:hyderabad": "npm --workspace @blanket-run/api run db:seed -- --hyderabad",
     "db:fixtures": "npm --workspace @blanket-run/api run db:fixtures",
     "demo:reset": "npm --workspace @blanket-run/api run demo:reset",
+    "trace:replay": "npm --workspace @blanket-run/api run trace:replay",
     "sweep": "npm --workspace @blanket-run/api run sweep",
     "weather": "npm --workspace @blanket-run/api run weather",
     "invariants": "npm --workspace @blanket-run/api run invariants",

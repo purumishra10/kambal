@@ -5,3 +5,5 @@ export * from './cities.js';
 export * from './geo.js';
 export * from './planning.js';
 export * from './freshness.js';
+export * from './trace.js';
+export * from './traceRunner.js';

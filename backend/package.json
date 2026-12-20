@@ -10,6 +10,7 @@
     "db:seed": "node ../node_modules/tsx/dist/cli.mjs scripts/seed.ts",
     "db:fixtures": "node ../node_modules/tsx/dist/cli.mjs scripts/load-fixtures.ts",
     "demo:reset": "node ../node_modules/tsx/dist/cli.mjs scripts/reset-demo.ts",
+    "trace:replay": "node ../node_modules/tsx/dist/cli.mjs scripts/replay-trace.ts",
     "sweep": "node ../node_modules/tsx/dist/cli.mjs scripts/sweep.ts",
     "weather": "node ../node_modules/tsx/dist/cli.mjs scripts/weather.ts",
     "invariants": "node ../node_modules/tsx/dist/cli.mjs scripts/verify-invariants.ts",
