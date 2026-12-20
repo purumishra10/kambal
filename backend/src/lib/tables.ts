@@ -136,20 +136,35 @@ export async function ensureTables(): Promise<string[]> {
 
   for (const def of getTableDefinitions()) {
     const name = def.TableName!;
+    let alreadyActive = false;
+
     try {
-      await raw.send(new CreateTableCommand(def));
+      const existing = await raw.send(new DescribeTableCommand({ TableName: name }));
+      if (existing.Table?.TableStatus === 'ACTIVE') {
+        alreadyActive = true;
+      }
     } catch (err: any) {
-      if (err?.name !== 'ResourceInUseException') {
+      if (err?.name === 'ResourceNotFoundException') {
+        try {
+          await raw.send(new CreateTableCommand(def));
+        } catch (createErr: any) {
+          if (createErr?.name !== 'ResourceInUseException') {
+            throw createErr;
+          }
+        }
+      } else {
         throw err;
       }
     }
 
-    for (let attempt = 0; attempt < 25; attempt++) {
-      const desc = await raw.send(new DescribeTableCommand({ TableName: name }));
-      if (desc.Table?.TableStatus === 'ACTIVE') {
-        break;
+    if (!alreadyActive) {
+      for (let attempt = 0; attempt < 25; attempt++) {
+        const desc = await raw.send(new DescribeTableCommand({ TableName: name }));
+        if (desc.Table?.TableStatus === 'ACTIVE') {
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 200));
       }
-      await new Promise((r) => setTimeout(r, 200));
     }
     createdOrExisting.push(name);
   }

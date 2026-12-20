@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getConfig } from '../src/lib/config.js';
 import { loadDemoFixtures } from '../src/lib/demo-fixtures.js';
 import { wipeAllTables } from '../src/lib/repos.js';
 import { ensureTables } from '../src/lib/tables.js';
@@ -14,7 +15,7 @@ async function main() {
   const friendSeedData = resolve(__dirname, '../../data/seed.json');
 
   if (existsSync(friendSeedScript) && existsSync(friendSeedData)) {
-    await wipeAllTables();
+    await wipeAllTables({ preserveUsersTable: getConfig().authMode === 'cognito' });
     const tsxCli = resolve(__dirname, '../../node_modules/tsx/dist/cli.mjs');
     const res = spawnSync(process.execPath, [tsxCli, friendSeedScript], {
       stdio: 'inherit',

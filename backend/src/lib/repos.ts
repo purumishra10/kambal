@@ -385,9 +385,12 @@ const TABLE_KEYS: Record<TableLogicalName, string[]> = {
   Weather: ['locationId'],
 };
 
-export async function wipeAllTables(): Promise<void> {
+export async function wipeAllTables(opts?: { preserveUsersTable?: boolean }): Promise<void> {
   const doc = getDocClient();
   for (const logical of LOGICAL_TABLES) {
+    if (logical === 'Users' && opts?.preserveUsersTable) {
+      continue;
+    }
     const tName = tableName(logical);
     const keyAttrs = TABLE_KEYS[logical];
     let lastEvaluatedKey: Record<string, unknown> | undefined;

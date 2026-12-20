@@ -59,10 +59,12 @@ export function Layout({ topBanner, isColdNightSurge }: {
   const prevStageLeft = useRef<number | null>(null);
   const location = useLocation();
   const { city } = useCity();
-  const { user } = useAuth();
+  const { user, authMode, isLoading, signIn } = useAuth();
   const visible = routes.filter(r => r.to !== '/command-center' || canViewCommandCenter(user?.role));
   const active = visible.find(r => r.end ? location.pathname === '/' : location.pathname.startsWith(r.to))?.label;
   const small = collapsed && !mobile;
+  const isPublicRoute = location.pathname === '/impact';
+  const requiresCognitoSignIn = authMode === 'cognito' && !user && !isPublicRoute;
 
   useEffect(() => {
     const resize = () => setMobile(compact.matches);
@@ -174,6 +176,15 @@ export function Layout({ topBanner, isColdNightSurge }: {
             }}>{city} ⌄</button> : small && <span className="current-city">{city}</span>}
             {mobile && <ThemeToggle {...theme}/>}
             {user&&<Saathi key={user.userId+city}/>}
+            {authMode === 'cognito' && !user && !isLoading && (
+              <button
+                type="button"
+                onClick={() => void signIn()}
+                className="min-h-[44px] rounded-xl bg-amber-gold hover:bg-amber-gold/90 px-3.5 text-xs sm:text-sm font-bold text-midnight"
+              >
+                Sign in
+              </button>
+            )}
             <NotificationBell/>
           </div>
         </div>
@@ -181,8 +192,41 @@ export function Layout({ topBanner, isColdNightSurge }: {
         <FestiveLights/>
       </header>
       <main id="main" tabIndex={-1} key={location.pathname + (['/live','/my'].includes(location.pathname) ? '' : city)}
-        className={'flex-1 w-full mx-auto animate-page-enter ' + (location.pathname === '/' ? 'home-main' : 'max-w-6xl px-3 sm:px-6 py-6')}>
-        <Outlet/>
+        className={'flex-1 w-full mx-auto animate-page-enter ' + (location.pathname === '/' && !requiresCognitoSignIn ? 'home-main' : 'max-w-6xl px-3 sm:px-6 py-6')}>
+        {requiresCognitoSignIn ? (
+          isLoading ? (
+            <div className="mx-auto max-w-lg rounded-2xl border border-midnight/10 bg-ivory-paper p-8 text-center shadow-sm">
+              <p className="text-sm font-medium text-midnight-muted">Checking AWS Cognito session…</p>
+            </div>
+          ) : (
+            <div className="mx-auto max-w-lg rounded-2xl border border-midnight/10 bg-ivory-paper p-6 sm:p-8 text-center shadow-sm space-y-4">
+              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-gold/20 text-pine">
+                <SnowflakeIcon className="h-6 w-6" />
+              </div>
+              <h1 className="font-display text-2xl font-bold text-midnight">Sign in to Kambal Dispatch</h1>
+              <p className="text-sm text-midnight-muted leading-relaxed">
+                Authenticate with AWS Cognito as a Volunteer, Collection Point Admin, Shelter Coordinator, or System Admin to claim bundles, coordinate shelter needs, and dispatch winter relief.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => void signIn()}
+                  className="min-h-[44px] rounded-xl bg-amber-gold hover:bg-amber-gold/90 px-5 text-sm font-bold text-midnight shadow-sm"
+                >
+                  Sign in with AWS Cognito
+                </button>
+                <Link
+                  to="/impact"
+                  className="min-h-[44px] inline-flex items-center rounded-xl border border-midnight/15 bg-white px-4 text-sm font-semibold text-midnight hover:bg-frost-light"
+                >
+                  View Public Impact Wall
+                </Link>
+              </div>
+            </div>
+          )
+        ) : (
+          <Outlet/>
+        )}
       </main>
       <footer className="mt-10 border-t border-midnight/10 bg-ivory-paper/80 py-5 px-3 text-center text-xs text-midnight-muted">
         <strong className="font-display">Kambal</strong> · Winter Hacks 2026 · Community shelter dispatch

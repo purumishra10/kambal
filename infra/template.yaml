@@ -56,12 +56,27 @@ Parameters:
   WebCallbackUrl:
     Type: String
     Default: http://localhost:5173/
+  DynamoBillingMode:
+    Type: String
+    Default: PAY_PER_REQUEST
+    AllowedValues:
+      - PAY_PER_REQUEST
+      - PROVISIONED
+    Description: PAY_PER_REQUEST (Spec Section 5) or PROVISIONED (17 RCU / 17 WCU total, strictly inside AWS 25 RCU/WCU Always-Free tier)
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional email address subscribed to the SNS AlertsTopic
+
+Conditions:
+  IsProvisionedDynamo: !Equals [!Ref DynamoBillingMode, 'PROVISIONED']
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
 
 Globals:
   Function:
     Runtime: nodejs20.x
     Architectures:
-      - x86_64
+      - arm64
     MemorySize: 256
     Timeout: 20
     Environment:
@@ -86,7 +101,12 @@ Resources:
     Type: AWS::DynamoDB::Table
     Properties:
       TableName: !Sub '${TablePrefix}Users'
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: !Ref DynamoBillingMode
+      ProvisionedThroughput: !If
+        - IsProvisionedDynamo
+        - ReadCapacityUnits: 1
+          WriteCapacityUnits: 1
+        - !Ref 'AWS::NoValue'
       AttributeDefinitions:
         - AttributeName: userId
           AttributeType: S
@@ -98,7 +118,12 @@ Resources:
     Type: AWS::DynamoDB::Table
     Properties:
       TableName: !Sub '${TablePrefix}Locations'
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: !Ref DynamoBillingMode
+      ProvisionedThroughput: !If
+        - IsProvisionedDynamo
+        - ReadCapacityUnits: 1
+          WriteCapacityUnits: 1
+        - !Ref 'AWS::NoValue'
       AttributeDefinitions:
         - AttributeName: locationId
           AttributeType: S
@@ -110,7 +135,12 @@ Resources:
     Type: AWS::DynamoDB::Table
     Properties:
       TableName: !Sub '${TablePrefix}Bundles'
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: !Ref DynamoBillingMode
+      ProvisionedThroughput: !If
+        - IsProvisionedDynamo
+        - ReadCapacityUnits: 3
+          WriteCapacityUnits: 3
+        - !Ref 'AWS::NoValue'
       AttributeDefinitions:
         - AttributeName: bundleId
           AttributeType: S
@@ -140,6 +170,11 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
+          ProvisionedThroughput: !If
+            - IsProvisionedDynamo
+            - ReadCapacityUnits: 1
+              WriteCapacityUnits: 1
+            - !Ref 'AWS::NoValue'
         - IndexName: byCollectionPoint
           KeySchema:
             - AttributeName: collectionPointId
@@ -148,6 +183,11 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
+          ProvisionedThroughput: !If
+            - IsProvisionedDynamo
+            - ReadCapacityUnits: 1
+              WriteCapacityUnits: 1
+            - !Ref 'AWS::NoValue'
         - IndexName: byClaimant
           KeySchema:
             - AttributeName: claimedBy
@@ -156,6 +196,11 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
+          ProvisionedThroughput: !If
+            - IsProvisionedDynamo
+            - ReadCapacityUnits: 1
+              WriteCapacityUnits: 1
+            - !Ref 'AWS::NoValue'
         - IndexName: byRequest
           KeySchema:
             - AttributeName: requestId
@@ -164,12 +209,22 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
+          ProvisionedThroughput: !If
+            - IsProvisionedDynamo
+            - ReadCapacityUnits: 1
+              WriteCapacityUnits: 1
+            - !Ref 'AWS::NoValue'
 
   RequestsTable:
     Type: AWS::DynamoDB::Table
     Properties:
       TableName: !Sub '${TablePrefix}Requests'
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: !Ref DynamoBillingMode
+      ProvisionedThroughput: !If
+        - IsProvisionedDynamo
+        - ReadCapacityUnits: 3
+          WriteCapacityUnits: 3
+        - !Ref 'AWS::NoValue'
       AttributeDefinitions:
         - AttributeName: requestId
           AttributeType: S
@@ -191,6 +246,11 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
+          ProvisionedThroughput: !If
+            - IsProvisionedDynamo
+            - ReadCapacityUnits: 1
+              WriteCapacityUnits: 1
+            - !Ref 'AWS::NoValue'
         - IndexName: byStatus
           KeySchema:
             - AttributeName: status
@@ -199,12 +259,22 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
+          ProvisionedThroughput: !If
+            - IsProvisionedDynamo
+            - ReadCapacityUnits: 1
+              WriteCapacityUnits: 1
+            - !Ref 'AWS::NoValue'
 
   NotificationsTable:
     Type: AWS::DynamoDB::Table
     Properties:
       TableName: !Sub '${TablePrefix}Notifications'
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: !Ref DynamoBillingMode
+      ProvisionedThroughput: !If
+        - IsProvisionedDynamo
+        - ReadCapacityUnits: 1
+          WriteCapacityUnits: 1
+        - !Ref 'AWS::NoValue'
       AttributeDefinitions:
         - AttributeName: userId
           AttributeType: S
@@ -220,7 +290,12 @@ Resources:
     Type: AWS::DynamoDB::Table
     Properties:
       TableName: !Sub '${TablePrefix}Activity'
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: !Ref DynamoBillingMode
+      ProvisionedThroughput: !If
+        - IsProvisionedDynamo
+        - ReadCapacityUnits: 1
+          WriteCapacityUnits: 1
+        - !Ref 'AWS::NoValue'
       AttributeDefinitions:
         - AttributeName: pk
           AttributeType: S
@@ -236,7 +311,12 @@ Resources:
     Type: AWS::DynamoDB::Table
     Properties:
       TableName: !Sub '${TablePrefix}Weather'
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: !Ref DynamoBillingMode
+      ProvisionedThroughput: !If
+        - IsProvisionedDynamo
+        - ReadCapacityUnits: 1
+          WriteCapacityUnits: 1
+        - !Ref 'AWS::NoValue'
       AttributeDefinitions:
         - AttributeName: locationId
           AttributeType: S
@@ -290,6 +370,12 @@ Resources:
       LogoutURLs:
         - !Ref WebCallbackUrl
 
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub 'kambal-${Environment}-${AWS::AccountId}'
+      UserPoolId: !Ref UserPool
+
   AdminGroup:
     Type: AWS::Cognito::UserPoolGroup
     Properties:
@@ -324,6 +410,14 @@ Resources:
     Type: AWS::SNS::Topic
     Properties:
       TopicName: !Sub 'blanketrun-${Environment}-alerts'
+
+  AlertsEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
 
   IntakeBucket:
     Type: AWS::S3::Bucket
@@ -429,6 +523,22 @@ Resources:
             Method: GET
             Auth:
               Authorizer: NONE
+        ImpactGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /impact
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        LocationsGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /locations
+            Method: GET
+            Auth:
+              Authorizer: NONE
         ProxyAny:
           Type: HttpApi
           Properties:
@@ -519,6 +629,26 @@ Resources:
         EntryPoints:
           - src/handlers/weather.ts
 
+  # ---------------- CloudWatch Log Retention (14 days per Spec 2.2) ----------------
+
+  ApiFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${ApiFunction}'
+      RetentionInDays: 14
+
+  SweeperFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${SweeperFunction}'
+      RetentionInDays: 14
+
+  WeatherFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${WeatherFunction}'
+      RetentionInDays: 14
+
 Outputs:
   ApiUrl:
     Description: HTTP API base URL (set as VITE_API_URL in Amplify)
@@ -529,6 +659,9 @@ Outputs:
   UserPoolClientId:
     Description: Cognito User Pool SPA Client ID (set as VITE_COGNITO_CLIENT_ID)
     Value: !Ref UserPoolClient
+  CognitoDomainUrl:
+    Description: Cognito Hosted UI Domain URL (set as VITE_COGNITO_DOMAIN)
+    Value: !Sub 'https://${UserPoolDomain}.auth.${AWS::Region}.amazoncognito.com'
   IntakeBucketName:
     Description: S3 bucket for Snap & Sort intake uploads
     Value: !Ref IntakeBucket

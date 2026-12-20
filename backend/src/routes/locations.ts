@@ -8,8 +8,7 @@ import { getLocationById, listLocations } from '../lib/repos.js';
 import type { Router } from '../lib/router.js';
 
 export function registerLocationRoutes(router: Router): void {
-  router.get('/locations', async ({ event, query }) => {
-    await getUser(event);
+  router.get('/locations', async ({ query }) => {
     const parsed = LocationsQuerySchema.parse(query);
     return listLocations(parsed.type, parsed.city);
   });

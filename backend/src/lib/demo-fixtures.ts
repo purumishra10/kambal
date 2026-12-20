@@ -10,6 +10,7 @@ import {
   wipeAllTables,
   writeActivity,
 } from './repos.js';
+import { getConfig } from './config.js';
 import { ensureTables } from './tables.js';
 import { refreshAllShelterWeather } from './weather.js';
 
@@ -21,7 +22,7 @@ export async function loadDemoFixtures(opts?: { wipeFirst?: boolean }): Promise<
 }> {
   await ensureTables();
   if (opts?.wipeFirst) {
-    await wipeAllTables();
+    await wipeAllTables({ preserveUsersTable: getConfig().authMode === 'cognito' });
   }
 
   const now = new Date().toISOString();

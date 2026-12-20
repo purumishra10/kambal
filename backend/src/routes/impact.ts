@@ -5,14 +5,11 @@ import {
   type ImpactDeliveryItem,
   type ImpactSummary,
 } from '@blanket-run/shared';
-import { getUser } from '../lib/auth.js';
 import { listLocations, queryBundlesByStatus } from '../lib/repos.js';
 import type { Router } from '../lib/router.js';
 
 export function registerImpactRoutes(router: Router): void {
-  router.get('/impact', async ({ event, query }) => {
-    await getUser(event);
-
+  router.get('/impact', async ({ query }) => {
     const { city } = CityQuerySchema.parse(query);
     const [deliveries, shelters] = await Promise.all([
       queryBundlesByStatus('DELIVERED'),

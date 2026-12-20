@@ -97,10 +97,14 @@ export class SnsNotifier implements Notifier {
       attributes.bundleId = { DataType: 'String', StringValue: payload.bundleId };
     }
 
+    const rawSubject = `Kambal - ${payload.type.replace(/_/g, ' ')}`;
+    const asciiSubject =
+      rawSubject.replace(/[^\x20-\x7E]/g, '').trim().slice(0, 100) || 'Kambal Alert';
+
     await this.sns.send(
       new PublishCommand({
         TopicArn: this.topicArn,
-        Subject: `Kambal · ${payload.type.replace(/_/g, ' ')}`,
+        Subject: asciiSubject,
         Message: payload.message,
         MessageAttributes: attributes,
       }),

@@ -8,6 +8,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getErrorMessage } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
   CameraSvg,
@@ -51,6 +52,19 @@ export function SnapAndSortButton({ collectionPointId }: { collectionPointId: st
   );
 }
 
+function dataUrlToBlob(dataUrl: string): { blob: Blob; contentType: 'image/jpeg' | 'image/png' } | null {
+  const match = /^data:(image\/(?:jpeg|jpg|png));base64,(.+)$/i.exec(dataUrl.trim());
+  if (!match) return null;
+  const rawMime = match[1]!.toLowerCase();
+  const contentType: 'image/jpeg' | 'image/png' = rawMime.includes('png') ? 'image/png' : 'image/jpeg';
+  const binary = atob(match[2]!);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return { blob: new Blob([bytes], { type: contentType }), contentType };
+}
+
 function SnapAndSortModal({
   collectionPointId,
   onClose,
@@ -58,6 +72,7 @@ function SnapAndSortModal({
   collectionPointId: string;
   onClose: () => void;
 }) {
+  const { authMode } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -145,7 +160,35 @@ function SnapAndSortModal({
   }, [onClose, stopCamera]);
 
   const analyzeMutation = useMutation({
-    mutationFn: (imageBase64: string) => api.analyzeIntake({ imageBase64 }),
+    mutationFn: async (imageBase64: string) => {
+      if (authMode === 'cognito') {
+        const parsed = dataUrlToBlob(imageBase64);
+        if (parsed) {
+          try {
+            const presigned = await api.getIntakeUploadUrl({ contentType: parsed.contentType });
+            const putRes = await fetch(presigned.uploadUrl, {
+              method: 'PUT',
+              headers: { 'Content-Type': parsed.contentType },
+              body: parsed.blob,
+            });
+            if (!putRes.ok) {
+              throw new Error(`S3 photo upload failed (${putRes.status})`);
+            }
+            return await api.analyzeIntake({ s3Key: presigned.s3Key });
+          } catch (uploadErr) {
+            // Fall back to direct base64 payload if INTAKE_BUCKET is not configured
+            if (
+              uploadErr instanceof Error &&
+              uploadErr.message.includes('INTAKE_BUCKET is not configured')
+            ) {
+              return api.analyzeIntake({ imageBase64 });
+            }
+            throw uploadErr;
+          }
+        }
+      }
+      return api.analyzeIntake({ imageBase64 });
+    },
     onSuccess: (res) => {
       setNotes(res.notes);
       setRows(
