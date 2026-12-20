@@ -8,6 +8,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiClientError, getErrorMessage } from '../api';
 import { AssignSheet } from '../components/AssignSheet';
+import { VoiceDispatchPanel } from '../components/VoiceDispatchPanel';
+import { useVoiceDispatch } from '../hooks/useVoiceDispatch';
 import { DeliveryCelebration } from '../components/illustrations/MotionPrimitives';
 import {
   AlertBeaconSvg,
@@ -185,6 +187,110 @@ export function MyDeliveriesPage() {
   );
   const completedBundles = allMine.filter((b) => b.status === 'DELIVERED');
 
+  const [voiceBundleId, setVoiceBundleId] = useState<string>('');
+  const primaryBundle =
+    activeBundles.find((b) => b.bundleId === voiceBundleId) ??
+    activeBundles.find((b) => b.rerouteNeeded) ??
+    activeBundles.find((b) => b.status === 'IN_TRANSIT') ??
+    activeBundles[0];
+
+  const primaryMatchesQuery = useQuery({
+    queryKey: ['bundle-matches', primaryBundle?.bundleId],
+    queryFn: () => api.getBundleMatches(primaryBundle!.bundleId),
+    enabled: Boolean(primaryBundle && (primaryBundle.rerouteNeeded || !primaryBundle.requestId)),
+    refetchInterval: 10_000,
+  });
+
+  const notificationsQuery = useQuery({
+    queryKey: ['notifications', devUserId],
+    queryFn: () => api.getNotifications(),
+    refetchInterval: 10_000,
+  });
+
+  const primaryCp = primaryBundle ? locationMap.get(primaryBundle.collectionPointId) : undefined;
+  const primaryValidDest = Boolean(primaryBundle?.requestId) && !primaryBundle?.rerouteNeeded;
+  const primaryShelter =
+    primaryValidDest && primaryBundle?.targetShelterId
+      ? locationMap.get(primaryBundle.targetShelterId)
+      : undefined;
+  const primaryTopMatch = primaryMatchesQuery.data?.[0] as
+    | (NonNullable<typeof primaryMatchesQuery.data>[number] & {
+        holdStale?: boolean;
+        holdReasons?: string[];
+      })
+    | undefined;
+
+  const voice = useVoiceDispatch({
+    isOwnerOrVolunteer: true,
+    context: {
+      bundle: primaryBundle,
+      hub: primaryCp,
+      target: primaryShelter,
+      topMatch: primaryTopMatch
+        ? { ...primaryTopMatch, staleReason: primaryTopMatch.holdReasons?.join('; ') }
+        : undefined,
+      unreadNotifications: notificationsQuery.data,
+    },
+    handlers: {
+      onPickup:
+        primaryBundle && primaryBundle.status === 'CLAIMED' && primaryValidDest
+          ? async () => {
+              const updated = await pickupMutation.mutateAsync(primaryBundle.bundleId);
+              return `Marked ${formatCategoryQty(updated.category, updated.qty)} picked up. Next stop is ${primaryShelter?.name ?? 'destination shelter'}.`;
+            }
+          : undefined,
+      onDeliver:
+        primaryBundle && primaryBundle.status === 'IN_TRANSIT' && primaryValidDest
+          ? async () => {
+              const updated = await deliverMutation.mutateAsync(primaryBundle.bundleId);
+              return `Delivery recorded for ${formatCategoryQty(updated.category, updated.qty)} at ${primaryShelter?.name ?? 'shelter'}.`;
+            }
+          : undefined,
+      onRerouteOrAssign:
+        primaryBundle && !primaryValidDest
+          ? async () => {
+              const matches =
+                primaryMatchesQuery.data ?? (await api.getBundleMatches(primaryBundle.bundleId));
+              const best = matches[0] as (typeof matches[number] & { holdStale?: boolean }) | undefined;
+              if (!best) {
+                setAssigningBundle(primaryBundle);
+                return 'No open matches available right now. Opened destination selector.';
+              }
+              if (best.holdStale) {
+                setAssigningBundle(primaryBundle);
+                return `Hold on stale data for ${best.shelterName}. Opened destination sheet for review.`;
+              }
+              await api.assignBundle(primaryBundle.bundleId, best.requestId);
+              invalidateAll();
+              showToast(`Destination set to ${best.shelterName}.`, 'success');
+              return `Destination assigned to ${best.shelterName}, ${best.distanceKm.toFixed(1)} kilometers away.`;
+            }
+          : undefined,
+    },
+  });
+
+  const quickVoiceActions = [
+    { label: 'Next stop', phrase: 'next stop' },
+    { label: 'Status', phrase: 'status' },
+    ...(primaryBundle && !primaryValidDest
+      ? [
+          {
+            label: primaryBundle.rerouteNeeded ? 'Reroute' : 'Choose shelter',
+            phrase: primaryBundle.rerouteNeeded ? 'reroute' : 'choose shelter',
+            highlight: true,
+            disabled: anyPending,
+          },
+        ]
+      : []),
+    ...(primaryBundle && primaryBundle.status === 'CLAIMED' && primaryValidDest
+      ? [{ label: 'Mark picked up', phrase: 'mark picked up', highlight: true, disabled: anyPending }]
+      : []),
+    ...(primaryBundle && primaryBundle.status === 'IN_TRANSIT' && primaryValidDest
+      ? [{ label: 'Mark delivered', phrase: 'mark delivered', highlight: true, disabled: anyPending }]
+      : []),
+    { label: 'Read alerts', phrase: 'read alerts' },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -202,6 +308,29 @@ export function MyDeliveriesPage() {
         >
           + Find Another Pickup
         </Link>
+      </div>
+
+      <div className="space-y-2">
+        {activeBundles.length > 1 && (
+          <div className="flex items-center justify-end gap-2 text-xs">
+            <label htmlFor="voice-focus-trip" className="font-bold text-midnight-muted">
+              Voice Copilot focused trip:
+            </label>
+            <select
+              id="voice-focus-trip"
+              value={primaryBundle?.bundleId ?? ''}
+              onChange={(e) => setVoiceBundleId(e.target.value)}
+              className="min-h-[34px] rounded-xl border border-midnight/20 bg-ivory-paper px-2.5 text-xs font-bold text-midnight"
+            >
+              {activeBundles.map((b) => (
+                <option key={b.bundleId} value={b.bundleId}>
+                  {cityOf(b)} · {formatCategoryQty(b.category, b.qty)} · {b.status}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <VoiceDispatchPanel voice={voice} quickActions={quickVoiceActions} />
       </div>
 
       {/* Subtle celebration triggered ONLY after confirmed backend 200 delivery */}

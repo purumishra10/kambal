@@ -8,7 +8,9 @@ import { useCity } from '../context/CityContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSimulation } from '../hooks/useSimulation';
+import { useVoiceDispatch } from '../hooks/useVoiceDispatch';
 import { AssignSheet } from '../components/AssignSheet';
+import { VoiceDispatchPanel } from '../components/VoiceDispatchPanel';
 import { ErrorAlert, FreshnessBadge, HoldStalePill, SkeletonList, StatusBadge } from '../components/ui';
 import { CategoryIllustration } from '../components/illustrations/WinterIcons';
 import './live.css';
@@ -90,7 +92,11 @@ function Trip({bundle:b, hub, directory, viewer, select}: {
   const owner = viewer === b.claimedBy;
   const matches = useQuery({
     queryKey:['bundle-matches',b.bundleId],queryFn:()=>api.getBundleMatches(b.bundleId),
-    enabled: preview || (b.rerouteNeeded && owner), refetchInterval:10000,
+    enabled: preview || ((b.rerouteNeeded || !b.requestId) && owner), refetchInterval:10000,
+  });
+  const notifs = useQuery({
+    queryKey:['notifications',viewer], queryFn:()=>api.getNotifications(),
+    enabled: canActAsVolunteer, refetchInterval:10000,
   });
   const targetId = preview ? matches.data?.[0]?.shelterId : b.targetShelterId;
   const target = targetId ? directory.get(targetId) : undefined;
@@ -101,6 +107,9 @@ function Trip({bundle:b, hub, directory, viewer, select}: {
     if (b.rerouteNeeded && owner && !notified.current) showToast('Destination withdrawn. Choose a new shelter for ' + label(b) + '.', 'warning');
     notified.current = b.rerouteNeeded;
   },[b.rerouteNeeded, b.bundleId, owner, showToast]);
+
+  const invalidateTrip = () => Promise.all(['bundles','inventory-summary','requests','impact','activity','notifications','bundle-matches']
+    .map(name => client.invalidateQueries({ queryKey:[name] })));
 
   const action = useMutation({
     mutationFn:(operation:'claim'|'pickup'|'deliver') => {
@@ -114,8 +123,84 @@ function Trip({bundle:b, hub, directory, viewer, select}: {
         operation === 'pickup' ? 'Pickup recorded.' : 'Bundle claimed. Choose a shelter.', 'success');
     },
     onError:err=>showToast(getErrorMessage(err),'error'),
-    onSettled:()=>Promise.all(['bundles','inventory-summary','requests','impact','activity','notifications','bundle-matches']
-      .map(name => client.invalidateQueries({ queryKey:[name] }))),
+    onSettled:invalidateTrip,
+  });
+
+  const topMatch = matches.data?.[0] as (NonNullable<typeof matches.data>[number] & {
+    holdStale?: boolean;
+    holdReasons?: string[];
+  }) | undefined;
+
+  const voice = useVoiceDispatch({
+    isOwnerOrVolunteer: owner || (preview && canActAsVolunteer),
+    context: {
+      bundle: b,
+      hub,
+      target,
+      topMatch: topMatch
+        ? { ...topMatch, staleReason: topMatch.holdReasons?.join('; ') }
+        : undefined,
+      etaSeconds: target ? seconds : undefined,
+      progressPct: target ? progress : undefined,
+      unreadNotifications: notifs.data,
+    },
+    handlers: {
+      onClaim:
+        preview && canActAsVolunteer
+          ? async () => {
+              await action.mutateAsync('claim');
+              return `Claimed ${label(b)} at ${hub.name}. Say choose shelter to assign a destination.`;
+            }
+          : undefined,
+      onPickup:
+        owner && b.status === 'CLAIMED' && target && !b.rerouteNeeded
+          ? async () => {
+              await action.mutateAsync('pickup');
+              return `Marked ${label(b)} picked up from ${hub.name}. Next stop is ${target.name}.`;
+            }
+          : undefined,
+      onDeliver:
+        owner && b.status === 'IN_TRANSIT' && target && !b.rerouteNeeded
+          ? async () => {
+              await action.mutateAsync('deliver');
+              return `Delivery recorded at ${target.name}. Thank you for delivering warmth tonight.`;
+            }
+          : undefined,
+      onRerouteOrAssign:
+        owner && (!target || b.rerouteNeeded)
+          ? async () => {
+              const list = matches.data ?? (await api.getBundleMatches(b.bundleId));
+              const candidate = list[0] as (typeof list[number] & { holdStale?: boolean }) | undefined;
+              if (!candidate) {
+                setSheet(true);
+                return 'No open shelter matches available right now. Opened destination sheet.';
+              }
+              if (candidate.holdStale) {
+                setSheet(true);
+                return `Hold on stale data for ${candidate.shelterName}. Opened destination sheet so you can review before assigning.`;
+              }
+              const updated = await api.assignBundle(b.bundleId, candidate.requestId);
+              select(updated);
+              await invalidateTrip();
+              showToast(`Destination set to ${candidate.shelterName}.`, 'success');
+              return `Destination assigned to ${candidate.shelterName}, ${candidate.distanceKm.toFixed(1)} kilometers away.`;
+            }
+          : undefined,
+      onPlaySim:
+        sim.canPlay && !arrived
+          ? () => {
+              play(true);
+              return 'Playing route simulation.';
+            }
+          : undefined,
+      onPauseSim:
+        sim.canPlay && playing
+          ? () => {
+              play(false);
+              return 'Paused route simulation.';
+            }
+          : undefined,
+    },
   });
 
   const events = [
@@ -131,7 +216,30 @@ function Trip({bundle:b, hub, directory, viewer, select}: {
     ...(b.receivedQty !== undefined ? [{time:b.updatedAt,text:'Shelter verified ' + b.receivedQty + ' received'}] : []),
   ].filter((e):e is {time:string;text:string}=>!!e.time).sort((a,c)=>a.time.localeCompare(c.time));
 
+  const quickVoiceActions = [
+    { label: 'Next stop', phrase: 'next stop' },
+    { label: 'Status', phrase: 'status' },
+    ...(preview && canActAsVolunteer
+      ? [{ label: 'Claim bundle', phrase: 'claim bundle', highlight: true, disabled: action.isPending }]
+      : []),
+    ...(owner && (!target || b.rerouteNeeded)
+      ? [{ label: b.rerouteNeeded ? 'Reroute' : 'Choose shelter', phrase: b.rerouteNeeded ? 'reroute' : 'choose shelter', highlight: true }]
+      : []),
+    ...(owner && b.status === 'CLAIMED' && target && !b.rerouteNeeded
+      ? [{ label: 'Mark picked up', phrase: 'mark picked up', highlight: true, disabled: action.isPending }]
+      : []),
+    ...(owner && b.status === 'IN_TRANSIT' && target && !b.rerouteNeeded
+      ? [{ label: 'Mark delivered', phrase: 'mark delivered', highlight: true, disabled: action.isPending }]
+      : []),
+    { label: 'Read alerts', phrase: 'read alerts' },
+  ];
+
   return <>
+    {canActAsVolunteer && (
+      <div className="mb-4">
+        <VoiceDispatchPanel voice={voice} quickActions={quickVoiceActions} compact />
+      </div>
+    )}
     <div className="live-grid">
       <section className="live-panel route-view" aria-label="Simulated vehicle route">
         <div className="route-title"><span>Simulation</span><p>Illustrative route and ETA · No GPS tracking</p></div>
@@ -174,12 +282,12 @@ function Trip({bundle:b, hub, directory, viewer, select}: {
               {target?.name ?? (b.rerouteNeeded ? 'New shelter needed' : preview ? (matches.data ? 'No open matches' : 'Checking open needs') : 'Awaiting selection')}
             </strong></div>
           </div>
-          {(preview || b.rerouteNeeded) && matches.data?.[0] && (
+          {(preview || b.rerouteNeeded) && topMatch && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              {matches.data[0].holdStale && <HoldStalePill reasons={matches.data[0].holdReasons} compact />}
-              <FreshnessBadge kind="NEED" timestamp={matches.data[0].requestUpdatedAt} />
-              <FreshnessBadge kind="FORECAST" timestamp={matches.data[0].weatherFetchedAt} />
-              <FreshnessBadge kind="STOCK" timestamp={matches.data[0].stockReportedAt} />
+              {topMatch.holdStale && <HoldStalePill reasons={topMatch.holdReasons} compact />}
+              <FreshnessBadge kind="NEED" timestamp={topMatch.requestUpdatedAt} />
+              <FreshnessBadge kind="FORECAST" timestamp={topMatch.weatherFetchedAt} />
+              <FreshnessBadge kind="STOCK" timestamp={topMatch.stockReportedAt} />
             </div>
           )}
           {matches.error && <ErrorAlert error={matches.error} onRetry={()=>void matches.refetch()}/>}
@@ -189,7 +297,7 @@ function Trip({bundle:b, hub, directory, viewer, select}: {
             {owner && matches.data && (
               <p>
                 {matches.data.length
-                  ? matches.data[0].holdStale
+                  ? topMatch?.holdStale
                     ? `Candidate · ${matches.data[0].shelterName} (HOLD — stale data, verify first)`
                     : 'Recommended · ' + matches.data[0].shelterName
                   : 'No matching open needs yet.'}
