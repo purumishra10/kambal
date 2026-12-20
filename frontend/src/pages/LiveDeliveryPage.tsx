@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSimulation } from '../hooks/useSimulation';
 import { AssignSheet } from '../components/AssignSheet';
-import { ErrorAlert, SkeletonList, StatusBadge } from '../components/ui';
+import { ErrorAlert, FreshnessBadge, HoldStalePill, SkeletonList, StatusBadge } from '../components/ui';
 import { CategoryIllustration } from '../components/illustrations/WinterIcons';
 import './live.css';
 
@@ -174,11 +174,27 @@ function Trip({bundle:b, hub, directory, viewer, select}: {
               {target?.name ?? (b.rerouteNeeded ? 'New shelter needed' : preview ? (matches.data ? 'No open matches' : 'Checking open needs') : 'Awaiting selection')}
             </strong></div>
           </div>
+          {(preview || b.rerouteNeeded) && matches.data?.[0] && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {matches.data[0].holdStale && <HoldStalePill reasons={matches.data[0].holdReasons} compact />}
+              <FreshnessBadge kind="NEED" timestamp={matches.data[0].requestUpdatedAt} />
+              <FreshnessBadge kind="FORECAST" timestamp={matches.data[0].weatherFetchedAt} />
+              <FreshnessBadge kind="STOCK" timestamp={matches.data[0].stockReportedAt} />
+            </div>
+          )}
           {matches.error && <ErrorAlert error={matches.error} onRetry={()=>void matches.refetch()}/>}
           {b.rerouteNeeded && <div className="route-alert" role="alert">
             <strong>Reroute required</strong>
             <p>{b.rerouteReason ?? 'The previous shelter changed its need.'}</p>
-            {owner && matches.data && <p>{matches.data.length ? 'Recommended · ' + matches.data[0].shelterName : 'No matching open needs yet.'}</p>}
+            {owner && matches.data && (
+              <p>
+                {matches.data.length
+                  ? matches.data[0].holdStale
+                    ? `Candidate · ${matches.data[0].shelterName} (HOLD — stale data, verify first)`
+                    : 'Recommended · ' + matches.data[0].shelterName
+                  : 'No matching open needs yet.'}
+              </p>
+            )}
           </div>}
           {preview ? <>
             <p>{matches.data?.length === 0 ? 'No matching open needs at the moment.' : 'Route preview. The shelter is reserved only after you claim and choose a destination.'}</p>

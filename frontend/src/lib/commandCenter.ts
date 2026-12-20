@@ -1,6 +1,6 @@
 import {
-  CATEGORIES, URGENCY_WEIGHTS, formatCategoryQty,
-  type Bundle, type Category, type InventorySummaryItem, type Location, type Role,
+  CATEGORIES, URGENCY_WEIGHTS, evaluateMatchFreshness, formatCategoryQty,
+  type Bundle, type Category, type InventorySummaryItem, type Location, type MatchFreshnessEvaluation, type Role,
   type ShelterRequest, type SurgeInfo,
 } from '@blanket-run/shared';
 
@@ -155,4 +155,21 @@ export function mapStock(inventory: InventorySummaryItem[], category: Filters['c
     }
   }
   return result;
+}
+
+export function assessNeedFreshness(
+  need: Need,
+  place: Location | undefined,
+  nowMs = Date.now(),
+): MatchFreshnessEvaluation {
+  const lead = need.rows[0];
+  return evaluateMatchFreshness(
+    {
+      requestUpdatedAt: lead ? lead.updatedAt || lead.createdAt : need.oldest,
+      weatherFetchedAt: need.surge?.fetchedAt,
+      stockReportedAt: lead ? place?.stockReports?.[lead.category]?.reportedAt : undefined,
+      surgeEscalated: lead ? urgency(lead) !== lead.urgency : false,
+    },
+    nowMs,
+  );
 }

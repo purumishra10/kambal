@@ -3,6 +3,7 @@ import { OtherCity } from '../context/CityContext';
 import { useCity } from '../context/CityContext';
 import { Building } from '../components/illustrations/Building';
 import {
+  assessFreshness,
   CATEGORIES,
   CATEGORY_LABELS,
   URGENCIES,
@@ -28,6 +29,7 @@ import {
   CategoryBadge,
   EmptyState,
   ErrorAlert,
+  FreshnessBadge,
   SkeletonList,
   SurgeBadge,
   UrgencyChip,
@@ -99,10 +101,13 @@ function EditableRequestCard({
           </div>
         </div>
 
-        <UrgencyChip
-          urgency={req.effectiveUrgency ?? req.urgency}
-          escalatedFrom={req.urgency}
-        />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <FreshnessBadge kind="NEED" timestamp={req.updatedAt || req.createdAt} />
+          <UrgencyChip
+            urgency={req.effectiveUrgency ?? req.urgency}
+            escalatedFrom={req.urgency}
+          />
+        </div>
       </div>
 
       {req.note && <p className="text-xs text-midnight-muted italic">“{req.note}”</p>}
@@ -113,6 +118,17 @@ function EditableRequestCard({
         <div className="pt-3 border-t border-midnight/10">
           {!editing ? (
             <div className="flex flex-wrap items-center gap-2">
+              {req.status === 'OPEN' &&
+                assessFreshness('NEED', req.updatedAt || req.createdAt).status !== 'FRESH' && (
+                  <button
+                    type="button"
+                    disabled={patchMutation.isPending}
+                    onClick={() => patchMutation.mutate({ urgency: req.urgency })}
+                    className="min-h-[44px] rounded-xl bg-pine hover:bg-pine-dark px-4 text-xs font-bold text-ivory disabled:opacity-50 transition-colors"
+                  >
+                    ✓ Verify Need Still Open
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={() => {
@@ -303,6 +319,9 @@ export function ShelterDetailPage({
                 level={surge?.level ?? requests[0]?.surgeLevel}
                 minC={surge?.overrideMinC ?? surge?.forecastMinC}
               />
+              {surge?.fetchedAt && (
+                <FreshnessBadge kind="FORECAST" timestamp={surge.fetchedAt} />
+              )}
               <span className="inline-flex items-center gap-1.5 rounded-xl bg-frost-light border border-frost-deep px-3 py-1.5 text-xs font-semibold text-midnight">
                 <ClockSvg className="w-3.5 h-3.5 text-pine" />
                 Open {shelter.openHours}
@@ -314,6 +333,32 @@ export function ShelterDetailPage({
             Coordinator: <strong className="text-midnight">{shelter.contactName}</strong> ·{' '}
             {shelter.contactPhone}
           </p>
+
+          {shelter.stockReports && Object.keys(shelter.stockReports).length > 0 && (
+            <div className="pt-2.5 border-t border-midnight/10 space-y-2">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-midnight-muted">
+                Reported Physical Stock &amp; Freshness
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {CATEGORIES.map((cat) => {
+                  const rep = shelter.stockReports?.[cat];
+                  if (!rep) return null;
+                  return (
+                    <div
+                      key={cat}
+                      className="rounded-2xl bg-ivory border border-midnight/10 px-3 py-2 text-xs flex flex-wrap items-center gap-2"
+                    >
+                      <span className="font-bold text-midnight">{CATEGORY_LABELS[cat]}:</span>
+                      <span>
+                        <strong>{rep.onHand}</strong> on hand · {rep.issuedLast7Days} issued/7d
+                      </span>
+                      <FreshnessBadge kind="STOCK" timestamp={rep.reportedAt} />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

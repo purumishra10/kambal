@@ -1,7 +1,10 @@
 import {
+  assessFreshness,
   CATEGORY_LABELS,
+  FRESHNESS_THRESHOLDS_HOURS,
   type BundleStatus,
   type Category,
+  type FreshnessKind,
   type Role,
   type SurgeLevel,
   type Urgency,
@@ -230,4 +233,91 @@ export function formatTimeRemaining(expiresIso?: string): string | null {
     return `${hrs}h ${mins}m left`;
   }
   return `${mins}m left`;
+}
+
+export function FreshnessBadge({
+  kind,
+  timestamp,
+  label,
+  showMissing = false,
+  nowMs,
+}: {
+  kind: FreshnessKind;
+  timestamp?: string | null;
+  label?: string;
+  showMissing?: boolean;
+  nowMs?: number;
+}) {
+  const result = assessFreshness(kind, timestamp, nowMs);
+  const prefix = label ?? FRESHNESS_THRESHOLDS_HOURS[kind].label;
+
+  if (result.status === 'MISSING') {
+    if (!showMissing) return null;
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-frost-deep bg-frost-light px-2.5 py-0.5 text-[11px] font-semibold text-midnight-muted">
+        <span>{prefix} · unreported</span>
+      </span>
+    );
+  }
+
+  if (result.status === 'STALE') {
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 rounded-full border border-cranberry/45 bg-cranberry-soft px-2.5 py-0.5 text-[11px] font-extrabold text-cranberry-dark"
+        title={`${prefix} data exceeds ${FRESHNESS_THRESHOLDS_HOURS[kind].staleHours}h freshness limit`}
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-cranberry" aria-hidden="true" />
+        <span>
+          HOLD — stale {prefix.toLowerCase()} ({result.shortAge})
+        </span>
+      </span>
+    );
+  }
+
+  if (result.status === 'AGING') {
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 rounded-full border border-amber-gold/60 bg-amber-gold-soft px-2.5 py-0.5 text-[11px] font-semibold text-midnight"
+        title={`${prefix} updated ${result.shortAge} ago`}
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-gold-dark" aria-hidden="true" />
+        <span>
+          {prefix} · aging ({result.shortAge})
+        </span>
+      </span>
+    );
+  }
+
+  const ageText = result.shortAge === 'just now' ? 'just now' : `${result.shortAge} ago`;
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border border-pine/25 bg-pine-soft/75 px-2.5 py-0.5 text-[11px] font-semibold text-pine-dark"
+      title={`${prefix} verified ${ageText}`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-pine" aria-hidden="true" />
+      <span>
+        {prefix} · {ageText}
+      </span>
+    </span>
+  );
+}
+
+export function HoldStalePill({
+  reasons,
+  compact = false,
+}: {
+  reasons?: string[];
+  compact?: boolean;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border border-cranberry/50 bg-cranberry text-ivory font-extrabold tracking-wide ${
+        compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-0.5 text-[11px]'
+      }`}
+      title={reasons?.length ? reasons.join(' · ') : 'Recommendation held due to stale underlying data'}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-amber-gold" aria-hidden="true" />
+      <span>HOLD — stale data</span>
+    </span>
+  );
 }

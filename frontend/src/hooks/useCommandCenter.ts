@@ -3,7 +3,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { SurgeInfo } from '@blanket-run/shared';
 import { api } from '../api';
-import { briefing, criticalQueue, depletion, dispatchSummary, rankNeeds, supplyLedger } from '../lib/commandCenter';
+import { assessNeedFreshness, briefing, criticalQueue, depletion, dispatchSummary, rankNeeds, supplyLedger } from '../lib/commandCenter';
 
 export type WeatherProps = {
   surgeByShelter: Map<string, SurgeInfo>;
@@ -52,6 +52,10 @@ export function useCommandCenter(scope: string, { surgeByShelter, surgeQuery }: 
   const unassigned = needs && dispatch ? criticalQueue(needs, dispatch.assigned) : undefined;
   const forecasts = locations.data && depletion(locations.data, Date.now());
   const atRisk = forecasts && new Set(forecasts.filter(r => r.atRisk).map(r => r.place.locationId)).size;
+  const leadFreshness = useMemo(
+    () => (needs?.[0] ? assessNeedFreshness(needs[0], places.get(needs[0].id)) : undefined),
+    [needs, places],
+  );
   const sources = {
     Requests: requests, Inventory: inventory, Claims: claimed, Transit: transit,
     Weather: surgeQuery, Locations: locations, Activity: activity, Impact: impact,
@@ -74,6 +78,7 @@ export function useCommandCenter(scope: string, { surgeByShelter, surgeQuery }: 
   }
   return {
     sources, surgeByShelter, places, needs, dispatch, ledger, unassigned, forecasts, atRisk,
+    leadFreshness,
     summary: requests.isError && !requests.data ? 'Shelter reports are unavailable.' : briefing(needs, ledger, places, city),
     updated, failures, stale, refreshing, refresh,
   };

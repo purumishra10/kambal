@@ -1,7 +1,8 @@
 import { useSheetFocus } from './useSheetFocus';
 import { formatCategoryQty, type Bundle, type BundleMatch } from '@blanket-run/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, ApiClientError, getErrorMessage } from '../api';
 import { useToast } from '../context/ToastContext';
 import {
@@ -9,7 +10,15 @@ import {
   MapPinSvg,
   ShelterHouseIllustration,
 } from './illustrations/WinterIcons';
-import { EmptyState, ErrorAlert, SkeletonList, SurgeBadge, UrgencyChip } from './ui';
+import {
+  EmptyState,
+  ErrorAlert,
+  FreshnessBadge,
+  HoldStalePill,
+  SkeletonList,
+  SurgeBadge,
+  UrgencyChip,
+} from './ui';
 
 export function AssignSheet({
   bundle,
@@ -20,6 +29,7 @@ export function AssignSheet({
 }) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const [acknowledgedHoldIds, setAcknowledgedHoldIds] = useState<Set<string>>(new Set());
 
   const sheet = useSheetFocus();
   useEffect(() => {
@@ -118,68 +128,133 @@ export function AssignSheet({
           />
         ) : (
           <div className="space-y-3">
-            {(matchesQuery.data ?? []).map((match, idx) => (
-              <div
-                key={match.requestId}
-                className={`rounded-2xl border p-4 flex flex-col gap-3 transition-all ${
-                  idx === 0
-                    ? 'bg-ivory border-amber-gold/70 shadow-sm'
-                    : 'bg-ivory/60 border-midnight/12 hover:border-pine/45'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2.5">
-                    <ShelterHouseIllustration className="w-10 h-10 shrink-0" />
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {idx === 0 && (
-                          <span className="rounded-full bg-amber-gold text-midnight px-2.5 py-0.5 text-[11px] font-extrabold">
-                            Best Match
-                          </span>
+            {(matchesQuery.data ?? []).map((match, idx) => {
+              const isHeld = Boolean(match.holdStale);
+              const holdAck = acknowledgedHoldIds.has(match.requestId);
+              const firstVerifiedIdx = (matchesQuery.data ?? []).findIndex((m) => !m.holdStale);
+              const isBestVerified = !isHeld && idx === firstVerifiedIdx;
+
+              return (
+                <div
+                  key={match.requestId}
+                  className={`rounded-2xl border p-4 flex flex-col gap-3 transition-all ${
+                    isHeld
+                      ? 'bg-cranberry-soft/35 border-cranberry/40'
+                      : isBestVerified
+                        ? 'bg-ivory border-amber-gold/70 shadow-sm'
+                        : 'bg-ivory/60 border-midnight/12 hover:border-pine/45'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5">
+                      <ShelterHouseIllustration className="w-10 h-10 shrink-0" />
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {isHeld ? (
+                            <HoldStalePill reasons={match.holdReasons} />
+                          ) : (
+                            isBestVerified && (
+                              <span className="rounded-full bg-amber-gold text-midnight px-2.5 py-0.5 text-[11px] font-extrabold">
+                                Best Match
+                              </span>
+                            )
+                          )}
+                          <h3 className="font-display text-base font-bold text-midnight">
+                            {match.shelterName}
+                          </h3>
+                        </div>
+                        {match.shelterArea && (
+                          <p className="text-xs text-midnight-muted mt-0.5 flex items-center gap-1">
+                            <MapPinSvg className="w-3.5 h-3.5 shrink-0" />
+                            <span>{match.shelterArea}</span>
+                          </p>
                         )}
-                        <h3 className="font-display text-base font-bold text-midnight">
-                          {match.shelterName}
-                        </h3>
                       </div>
-                      {match.shelterArea && (
-                        <p className="text-xs text-midnight-muted mt-0.5 flex items-center gap-1">
-                          <MapPinSvg className="w-3.5 h-3.5 shrink-0" />
-                          <span>{match.shelterArea}</span>
-                        </p>
-                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <SurgeBadge level={match.surgeLevel} />
+                      <UrgencyChip
+                        urgency={match.effectiveUrgency}
+                        escalatedFrom={match.urgency}
+                      />
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-1.5">
-                    <SurgeBadge level={match.surgeLevel} />
-                    <UrgencyChip
-                      urgency={match.effectiveUrgency}
-                      escalatedFrom={match.urgency}
-                    />
+
+                  {/* Data Freshness Badges */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <FreshnessBadge kind="NEED" timestamp={match.requestUpdatedAt} />
+                    <FreshnessBadge kind="FORECAST" timestamp={match.weatherFetchedAt} />
+                    <FreshnessBadge kind="STOCK" timestamp={match.stockReportedAt} />
                   </div>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs text-midnight">
-                  <span className="rounded-xl bg-ivory-paper border border-midnight/12 px-2.5 py-1.5 font-medium">
-                    Remaining need: <strong>{match.qtyOpen}</strong>
-                  </span>
-                  <span className="rounded-xl bg-ivory-paper border border-midnight/12 px-2.5 py-1.5 font-medium">
-                    Distance: <strong>{match.distanceKm.toFixed(1)} km</strong>
-                  </span>
-                  <span className="text-midnight-muted ml-auto text-[11px] font-semibold">
-                    Match score {match.score.toFixed(0)}
-                  </span>
-                </div>
+                  {isHeld && (
+                    <div
+                      role="note"
+                      className="rounded-xl bg-cranberry-soft border border-cranberry/35 px-3 py-2 text-xs text-cranberry-dark space-y-1"
+                    >
+                      <p className="font-bold">
+                        Automatic recommendation held — verify shelter status before dispatch:
+                      </p>
+                      <ul className="list-disc pl-4 space-y-0.5">
+                        {(match.holdReasons ?? ['Underlying shelter report is stale.']).map((r) => (
+                          <li key={r}>{r}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
-                <button
-                  type="button"
-                  disabled={assignMutation.isPending}
-                  onClick={() => assignMutation.mutate(match)}
-                  className="w-full min-h-[44px] rounded-xl bg-pine hover:bg-pine-dark active:scale-[0.99] disabled:bg-midnight/25 text-ivory text-sm font-bold transition-all shadow-sm"
-                >
-                  {assignMutation.isPending ? 'Assigning destination…' : `Deliver to ${match.shelterName}`}
-                </button>
-              </div>
-            ))}
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-midnight">
+                    <span className="rounded-xl bg-ivory-paper border border-midnight/12 px-2.5 py-1.5 font-medium">
+                      Remaining need: <strong>{match.qtyOpen}</strong>
+                    </span>
+                    <span className="rounded-xl bg-ivory-paper border border-midnight/12 px-2.5 py-1.5 font-medium">
+                      Distance: <strong>{match.distanceKm.toFixed(1)} km</strong>
+                    </span>
+                    <span className="text-midnight-muted ml-auto text-[11px] font-semibold">
+                      Match score {match.score.toFixed(0)}
+                    </span>
+                  </div>
+
+                  {isHeld && !holdAck ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAcknowledgedHoldIds((prev) => new Set([...prev, match.requestId]))
+                        }
+                        className="flex-1 min-h-[44px] rounded-xl border border-cranberry/45 bg-ivory-paper hover:bg-ivory text-cranberry-dark text-xs sm:text-sm font-bold px-3 transition-colors"
+                      >
+                        Acknowledge Stale Data to Assign…
+                      </button>
+                      <Link
+                        to={`/shelters/${match.shelterId}`}
+                        onClick={onClose}
+                        className="min-h-[44px] inline-flex items-center rounded-xl border border-midnight/20 bg-ivory px-3 text-xs font-bold text-midnight hover:bg-frost-light"
+                      >
+                        Inspect Shelter →
+                      </Link>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={assignMutation.isPending}
+                      onClick={() => assignMutation.mutate(match)}
+                      className={`w-full min-h-[44px] rounded-xl active:scale-[0.99] disabled:bg-midnight/25 text-ivory text-sm font-bold transition-all shadow-sm ${
+                        isHeld
+                          ? 'bg-cranberry hover:bg-cranberry-dark'
+                          : 'bg-pine hover:bg-pine-dark'
+                      }`}
+                    >
+                      {assignMutation.isPending
+                        ? 'Assigning destination…'
+                        : isHeld
+                          ? `Override Hold & Deliver to ${match.shelterName}`
+                          : `Deliver to ${match.shelterName}`}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

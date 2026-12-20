@@ -1,5 +1,6 @@
 import { useCity } from '../../context/CityContext';
 import type { CommandData } from '../../hooks/useCommandCenter';
+import { HoldStalePill } from '../ui';
 import { AmbientGlow, Pine, Snowfall } from '../illustrations/Winter';
 import { Chalet } from '../illustrations/WinterNeighborhoodScene';
 import { DeliveryVanIllustration, DonationBoxIllustration, ShelterHouseIllustration,
@@ -48,6 +49,16 @@ export function Briefing({ data, review, refresh }: {
         <h1>Winter Crisis Command Center</h1>
         <p className="text-sm">{data.summary}{!!data.atRisk && ' ' + data.atRisk +
           (data.atRisk === 1 ? ' shelter may' : ' shelters may') + ' run out within 48 hours.'}</p>
+        {(data.leadFreshness?.holdStale || stale) && (
+          <div role="status" className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-frost">
+            <HoldStalePill reasons={data.leadFreshness?.holdReasons} />
+            <span>
+              {data.leadFreshness?.holdStale
+                ? data.leadFreshness.holdReasons.join(' · ')
+                : 'Live polling delayed (>45s) — refresh before dispatching.'}
+            </span>
+          </div>
+        )}
         <div className="cc-actions flex flex-wrap items-center gap-x-4 gap-y-1 mt-3">
           {!!needs?.length && <button className="cc-action" onClick={review}>Review top need →</button>}
           <span className="text-xs text-frost">

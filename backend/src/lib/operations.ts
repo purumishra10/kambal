@@ -2,6 +2,7 @@ import { TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import {
   CATEGORIES,
   cityOf, type City,
+  evaluateMatchFreshness,
   URGENCY_WEIGHTS,
   formatCategoryQty,
   type Bundle,
@@ -140,15 +141,30 @@ export async function computeMatchesForBundle(bundleId: string): Promise<BundleM
   );
 
   const ranked: BundleMatch[] = [];
+  const nowMs = Date.now();
   for (const req of candidates) {
     const shelter = shelterMap.get(req.shelterId);
     if (!shelter || cityOf(shelter) !== cityOf(cp)) continue;
 
-    const { level: surgeLevel } = computeSurgeLevel(weatherMap.get(shelter.locationId));
+    const weather = weatherMap.get(shelter.locationId);
+    const { level: surgeLevel } = computeSurgeLevel(weather);
     const effectiveUrgency = computeEffectiveUrgency(req.urgency, surgeLevel);
     const urgencyWeight = URGENCY_WEIGHTS[effectiveUrgency];
     const rawDistanceKm = haversineKm(cp.lat, cp.lng, shelter.lat, shelter.lng);
     const rawScore = 30 * urgencyWeight + 0.5 * Math.min(req.qtyOpen, 40) - 3 * rawDistanceKm;
+
+    const requestUpdatedAt = req.updatedAt || req.createdAt;
+    const weatherFetchedAt = weather?.fetchedAt;
+    const stockReportedAt = shelter.stockReports?.[req.category]?.reportedAt;
+    const freshness = evaluateMatchFreshness(
+      {
+        requestUpdatedAt,
+        weatherFetchedAt,
+        stockReportedAt,
+        surgeEscalated: effectiveUrgency !== req.urgency,
+      },
+      nowMs,
+    );
 
     ranked.push({
       requestId: req.requestId,
@@ -162,10 +178,21 @@ export async function computeMatchesForBundle(bundleId: string): Promise<BundleM
       surgeLevel,
       distanceKm: Math.round(rawDistanceKm * 100) / 100,
       score: Math.round(rawScore * 100) / 100,
+      requestUpdatedAt,
+      ...(weatherFetchedAt ? { weatherFetchedAt } : {}),
+      ...(stockReportedAt ? { stockReportedAt } : {}),
+      holdStale: freshness.holdStale,
+      holdReasons: freshness.holdReasons,
     });
   }
 
-  ranked.sort((a, b) => b.score - a.score || a.distanceKm - b.distanceKm);
+  // Fail-closed hold-on-stale: verified fresh shelters rank ahead of held stale shelters.
+  ranked.sort(
+    (a, b) =>
+      Number(Boolean(a.holdStale)) - Number(Boolean(b.holdStale)) ||
+      b.score - a.score ||
+      a.distanceKm - b.distanceKm,
+  );
   return ranked.slice(0, 5);
 }
 

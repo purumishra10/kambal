@@ -163,6 +163,11 @@ export const BundleMatchSchema = z.object({
   surgeLevel: SurgeLevelSchema.optional(),
   distanceKm: z.number(),
   score: z.number(),
+  requestUpdatedAt: z.string().optional(),
+  weatherFetchedAt: z.string().optional(),
+  stockReportedAt: z.string().optional(),
+  holdStale: z.boolean().optional(),
+  holdReasons: z.array(z.string()).optional(),
 });
 export type BundleMatch = z.infer<typeof BundleMatchSchema>;
 

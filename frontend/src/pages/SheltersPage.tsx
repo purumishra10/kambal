@@ -1,6 +1,6 @@
 import { useCity } from '../context/CityContext';
 import { Building } from '../components/illustrations/Building';
-import { CATEGORY_LABELS, type ShelterRequest, type SurgeInfo } from '@blanket-run/shared';
+import { assessFreshness, CATEGORIES, CATEGORY_LABELS, type ShelterRequest, type SurgeInfo } from '@blanket-run/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -13,7 +13,7 @@ import {
   ShelterHouseIllustration,
 } from '../components/illustrations/WinterIcons';
 import { RequestProgressBar } from '../components/RequestProgressBar';
-import { EmptyState, ErrorAlert, SkeletonList, SurgeBadge, UrgencyChip } from '../components/ui';
+import { EmptyState, ErrorAlert, FreshnessBadge, HoldStalePill, SkeletonList, SurgeBadge, UrgencyChip } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 
 export function SheltersPage({ surgeByShelter }: { surgeByShelter?: Map<string, SurgeInfo> }) {
@@ -91,6 +91,14 @@ export function SheltersPage({ surgeByShelter }: { surgeByShelter?: Map<string, 
             const hasHighUrgency = openNeeds.some(
               (r) => (r.effectiveUrgency ?? r.urgency) === 'HIGH' && r.qtyOpen > 0,
             );
+            const staleStockCount = CATEGORIES.filter(
+              (cat) => assessFreshness('STOCK', shelter.stockReports?.[cat]?.reportedAt).status === 'STALE',
+            ).length;
+            const staleNeedCount = openNeeds.filter(
+              (r) => assessFreshness('NEED', r.updatedAt || r.createdAt).status === 'STALE',
+            ).length;
+            const forecastStale = assessFreshness('FORECAST', surge?.fetchedAt).status === 'STALE';
+            const shelterHeld = staleStockCount > 0 || staleNeedCount > 0 || forecastStale;
 
             return (
               <Link
@@ -117,10 +125,14 @@ export function SheltersPage({ surgeByShelter }: { surgeByShelter?: Map<string, 
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {shelterHeld && <HoldStalePill compact />}
                       <SurgeBadge
                         level={inferredLevel}
                         minC={surge?.overrideMinC ?? surge?.forecastMinC}
                       />
+                      {surge?.fetchedAt && (
+                        <FreshnessBadge kind="FORECAST" timestamp={surge.fetchedAt} />
+                      )}
                       {isManaged && (
                         <span className="rounded-full bg-amber-gold text-midnight px-2.5 py-0.5 text-[11px] font-bold">
                           Your Shelter
@@ -157,10 +169,13 @@ export function SheltersPage({ surgeByShelter }: { surgeByShelter?: Map<string, 
                               <CategoryIllustration category={req.category} className="w-9 h-8" />
                               {CATEGORY_LABELS[req.category]}
                             </span>
-                            <UrgencyChip
-                              urgency={req.effectiveUrgency ?? req.urgency}
-                              escalatedFrom={req.urgency}
-                            />
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <FreshnessBadge kind="NEED" timestamp={req.updatedAt || req.createdAt} />
+                              <UrgencyChip
+                                urgency={req.effectiveUrgency ?? req.urgency}
+                                escalatedFrom={req.urgency}
+                              />
+                            </div>
                           </div>
                           <RequestProgressBar req={req} />
                         </div>

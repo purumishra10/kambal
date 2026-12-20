@@ -3,24 +3,40 @@ import { CATEGORIES, CATEGORY_LABELS, formatCategoryQty, type SurgeInfo } from '
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { CommandData } from '../../hooks/useCommandCenter';
-import { allNeeds, forecastFrames, mapStock, rankNeeds, temperature, type Filters, type Need } from '../../lib/commandCenter';
+import { allNeeds, assessNeedFreshness, forecastFrames, mapStock, rankNeeds, temperature, type Filters, type Need } from '../../lib/commandCenter';
 import { Building } from '../illustrations/Building';
 import { CategoryIllustration, DonationBoxIllustration } from '../illustrations/WinterIcons';
 import { MapPanel } from '../map/MapPanel';
 import { RequestProgressBar } from '../RequestProgressBar';
-import { EmptyState, formatRelativeAge, SkeletonList, SurgeBadge, UrgencyChip } from '../ui';
+import { EmptyState, formatRelativeAge, FreshnessBadge, HoldStalePill, SkeletonList, SurgeBadge, UrgencyChip } from '../ui';
 
 const hiddenWeather = new Map<string, SurgeInfo>();
 const dayLabel = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', timeZone: 'Asia/Kolkata' });
 
 function ShelterDetail({ need, data }: { need: Need; data: CommandData }) {
   const weather = need.surge;
+  const place = data.places.get(need.id);
+  const freshness = assessNeedFreshness(need, place);
   return <div className="px-4 pb-3 text-xs">
-    {weather && <p className="mb-3 text-midnight-muted">Forecast low {temperature(weather)}°C · {weather.source} · {formatRelativeAge(weather.fetchedAt)}</p>}
+    {weather && (
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-midnight-muted">
+        <span>Forecast low {temperature(weather)}°C · {weather.source}</span>
+        <FreshnessBadge kind="FORECAST" timestamp={weather.fetchedAt} />
+      </div>
+    )}
+    {freshness.holdStale && (
+      <div role="note" className="mb-3 rounded-xl bg-cranberry-soft border border-cranberry/35 px-3 py-2 text-cranberry-dark font-semibold">
+        HOLD — {freshness.holdReasons.join(' · ')}
+      </div>
+    )}
     {Array.from(need.goods, ([category, qty]) => {
       const sources = data.ledger.find(row => row.category === category)?.sources;
+      const stockRep = place?.stockReports?.[category];
       return <div className="cc-match" key={category}>
-        <strong>{formatCategoryQty(category, qty)} needed</strong>
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <strong>{formatCategoryQty(category, qty)} needed</strong>
+          {stockRep && <FreshnessBadge kind="STOCK" timestamp={stockRep.reportedAt} />}
+        </div>
         {need.rows.filter(r => r.category === category).map(req =>
           <RequestProgressBar key={req.requestId} req={req} />)}
         <div>
@@ -41,6 +57,7 @@ function ShelterRow({ need, data, selected, select }: {
 }) {
   const place = data.places.get(need.id);
   const lead = need.rows[0];
+  const freshness = assessNeedFreshness(need, place);
   return <div className="cc-need" data-selected={selected}>
     <button id={'need-' + need.id} className="cc-select" aria-expanded={selected} onClick={select}>
       <Building id={need.id} urgent={need.priority === 'HIGH'} />
@@ -48,8 +65,10 @@ function ShelterRow({ need, data, selected, select }: {
         <strong className="block font-display text-lg leading-tight">{place?.name ?? need.surge?.name ?? need.id}</strong>
         <span className="text-xs text-midnight-muted">{place?.area && place.area + ' · '}{formatRelativeAge(lead.createdAt)}</span>
         <span className="flex flex-wrap gap-1 mt-1">
+          {freshness.holdStale && <HoldStalePill reasons={freshness.holdReasons} compact />}
           <UrgencyChip urgency={need.priority} escalatedFrom={lead.urgency} />
           {need.surge && <SurgeBadge level={need.surge.level} minC={temperature(need.surge)} />}
+          <FreshnessBadge kind="NEED" timestamp={lead.updatedAt || lead.createdAt} />
         </span>
       </span>
       <span aria-hidden="true" className="text-xl">{selected ? '−' : '+'}</span>
