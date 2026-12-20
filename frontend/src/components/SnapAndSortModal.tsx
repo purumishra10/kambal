@@ -6,7 +6,7 @@ import {
   type IntakeSuggestion,
 } from '@blanket-run/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getErrorMessage } from '../api';
 import { useToast } from '../context/ToastContext';
 import {
@@ -64,15 +64,85 @@ function SnapAndSortModal({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [notes, setNotes] = useState<string | null>(null);
   const [rows, setRows] = useState<EditableRow[]>([]);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const canUseLiveCamera =
+    typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  const startCamera = async () => {
+    setCameraError(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(
+        'Live camera requires a secure localhost origin. On Android, connect with "npm run phone:connect" (adb reverse).',
+      );
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraActive(true);
+      requestAnimationFrame(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          void videoRef.current.play();
+        }
+      });
+    } catch (err) {
+      setCameraError(
+        err instanceof Error
+          ? `Camera access unavailable: ${err.message}`
+          : 'Could not open rear camera.',
+      );
+    }
+  };
+
+  const captureCameraFrame = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+    const canvas = document.createElement('canvas');
+    const maxDim = 1024;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    stopCamera();
+    setPreviewUrl(dataUrl);
+    analyzeMutation.mutate(dataUrl);
+  };
 
   const sheet = useSheetFocus();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        stopCamera();
+        onClose();
+      }
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      stopCamera();
+    };
+  }, [onClose, stopCamera]);
 
   const analyzeMutation = useMutation({
     mutationFn: (imageBase64: string) => api.analyzeIntake({ imageBase64 }),
@@ -199,14 +269,26 @@ function SnapAndSortModal({
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             <label className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-midnight hover:bg-midnight-soft px-4 text-xs sm:text-sm font-bold text-ivory cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-amber-gold">
               <CameraSvg className="w-4 h-4 text-amber-gold" />
-              <span>Upload JPEG / PNG (max 4 MB)</span>
+              <span>Upload / Snap Photo</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png"
+                capture="environment"
                 onChange={handleFileChange}
                 className="sr-only"
               />
             </label>
+            {canUseLiveCamera && !cameraActive && (
+              <button
+                type="button"
+                disabled={analyzeMutation.isPending}
+                onClick={() => void startCamera()}
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-pine hover:bg-pine-dark px-4 text-xs sm:text-sm font-bold text-ivory transition-colors"
+              >
+                <CameraSvg className="w-4 h-4" />
+                <span>Live Rear Camera</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={analyzeMutation.isPending}
@@ -216,6 +298,39 @@ function SnapAndSortModal({
               Try sample donation pile
             </button>
           </div>
+
+          {cameraError && (
+            <p role="alert" className="text-xs text-cranberry-dark font-medium">
+              {cameraError}
+            </p>
+          )}
+
+          {cameraActive && (
+            <div className="space-y-2.5 pt-2">
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                className="mx-auto max-h-56 rounded-2xl border border-midnight/20 bg-midnight object-cover"
+              />
+              <div className="flex justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={captureCameraFrame}
+                  className="min-h-[40px] rounded-xl bg-amber-gold hover:bg-amber-gold/90 text-midnight px-4 text-xs font-extrabold"
+                >
+                  Capture Frame
+                </button>
+                <button
+                  type="button"
+                  onClick={stopCamera}
+                  className="min-h-[40px] rounded-xl border border-midnight/20 bg-ivory-paper text-midnight px-3 text-xs font-semibold"
+                >
+                  Cancel Camera
+                </button>
+              </div>
+            </div>
+          )}
 
           {previewUrl && (
             <div className="pt-2 flex justify-center">

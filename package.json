@@ -12,6 +12,9 @@
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "phone:connect": "node scripts/connect-phone.mjs",
+    "phone:status": "node scripts/connect-phone.mjs --status",
+    "phone:disconnect": "node scripts/connect-phone.mjs --disconnect",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:create": "npm --workspace @blanket-run/api run db:create",

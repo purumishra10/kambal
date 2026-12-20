@@ -51,7 +51,17 @@ import { z } from 'zod';
 
 export const DEV_USER_STORAGE_KEY = 'blanketrun_dev_user';
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/$/, '');
+function resolveDefaultApiUrl(): string {
+  if (import.meta.env.VITE_API_URL) {
+    return String(import.meta.env.VITE_API_URL).replace(/\/$/, '');
+  }
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    return `http://${window.location.hostname}:3001`;
+  }
+  return 'http://localhost:3001';
+}
+
+const API_BASE_URL = resolveDefaultApiUrl();
 const AUTH_MODE = import.meta.env.VITE_AUTH_MODE === 'cognito' ? 'cognito' : 'dev';
 
 let activeDevUserId: string =
