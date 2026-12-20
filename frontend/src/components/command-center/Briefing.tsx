@@ -84,6 +84,7 @@ export function Briefing({ data, review, refresh }: {
       <a href="#cc-weather">Heatmap &amp; forecast</a>
       <a href="#cc-critical">Unassigned critical requests <b>{data.unassigned?.length ?? '—'}</b></a>
       <a href="#cc-risk">Shelters at risk <b>{data.forecasts?.some(r => !r.stale) ? data.atRisk : '—'}</b></a>
+      <a href="#cc-discrepancies">Discrepancies <b>{data.discrepancies?.length ?? '—'}</b></a>
     </nav>
   </section>;
 }

@@ -3,7 +3,16 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { SurgeInfo } from '@blanket-run/shared';
 import { api } from '../api';
-import { assessNeedFreshness, briefing, criticalQueue, depletion, dispatchSummary, rankNeeds, supplyLedger } from '../lib/commandCenter';
+import {
+  assessNeedFreshness,
+  briefing,
+  criticalQueue,
+  depletion,
+  detectDiscrepancies,
+  dispatchSummary,
+  rankNeeds,
+  supplyLedger,
+} from '../lib/commandCenter';
 
 export type WeatherProps = {
   surgeByShelter: Map<string, SurgeInfo>;
@@ -32,6 +41,10 @@ export function useCommandCenter(scope: string, { surgeByShelter, surgeQuery }: 
     queryKey: ['bundles', 'IN_TRANSIT', scope, city], queryFn: () => api.getBundles({ status: 'IN_TRANSIT' }, city),
     refetchInterval: 15_000,
   });
+  const delivered = useQuery({
+    queryKey: ['bundles', 'DELIVERED', scope, city], queryFn: () => api.getBundles({ status: 'DELIVERED' }, city),
+    refetchInterval: 15_000,
+  });
   const activity = useQuery({
     queryKey: ['activity', scope, city], queryFn: () => api.getActivity(8, city),
     refetchInterval: 15_000,
@@ -56,8 +69,19 @@ export function useCommandCenter(scope: string, { surgeByShelter, surgeQuery }: 
     () => (needs?.[0] ? assessNeedFreshness(needs[0], places.get(needs[0].id)) : undefined),
     [needs, places],
   );
+  const discrepancies = useMemo(
+    () =>
+      locations.data && requests.data && delivered.data
+        ? detectDiscrepancies({
+            locations: locations.data,
+            openRequests: requests.data,
+            deliveredBundles: delivered.data,
+          })
+        : undefined,
+    [locations.data, requests.data, delivered.data],
+  );
   const sources = {
-    Requests: requests, Inventory: inventory, Claims: claimed, Transit: transit,
+    Requests: requests, Inventory: inventory, Claims: claimed, Transit: transit, Delivered: delivered,
     Weather: surgeQuery, Locations: locations, Activity: activity, Impact: impact,
   };
   const operational = [requests, inventory, claimed, transit, surgeQuery];
@@ -78,7 +102,7 @@ export function useCommandCenter(scope: string, { surgeByShelter, surgeQuery }: 
   }
   return {
     sources, surgeByShelter, places, needs, dispatch, ledger, unassigned, forecasts, atRisk,
-    leadFreshness,
+    leadFreshness, discrepancies,
     summary: requests.isError && !requests.data ? 'Shelter reports are unavailable.' : briefing(needs, ledger, places, city),
     updated, failures, stale, refreshing, refresh,
   };

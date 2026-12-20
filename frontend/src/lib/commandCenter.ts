@@ -1,5 +1,5 @@
 import {
-  CATEGORIES, URGENCY_WEIGHTS, evaluateMatchFreshness, formatCategoryQty,
+  CATEGORIES, CATEGORY_LABELS, URGENCY_WEIGHTS, evaluateMatchFreshness, formatCategoryQty,
   type Bundle, type Category, type InventorySummaryItem, type Location, type MatchFreshnessEvaluation, type Role,
   type ShelterRequest, type SurgeInfo,
 } from '@blanket-run/shared';
@@ -171,5 +171,226 @@ export function assessNeedFreshness(
       surgeEscalated: lead ? urgency(lead) !== lead.urgency : false,
     },
     nowMs,
+  );
+}
+
+export type DiscrepancyKind =
+  | 'RECEIPT_MISMATCH'
+  | 'STOCK_LEDGER_DRIFT'
+  | 'URGENT_NEED_SURPLUS_STOCK'
+  | 'UNCOUNTED_DELIVERY'
+  | 'UNVERIFIED_HANDOFF_AGING';
+
+export interface DiscrepancyAlert {
+  id: string;
+  kind: DiscrepancyKind;
+  severity: 'HIGH' | 'MEDIUM';
+  shelterId: string;
+  shelterName: string;
+  category: Category;
+  title: string;
+  detail: string;
+  detectedAt: string;
+  actionHref: string;
+  actionLabel: string;
+}
+
+const SEVEN_DAYS_MS = 7 * 24 * 3_600_000;
+const TWO_HOURS_MS = 2 * 3_600_000;
+
+export function detectDiscrepancies({
+  locations = [],
+  openRequests = [],
+  deliveredBundles = [],
+  nowMs = Date.now(),
+}: {
+  locations?: Location[];
+  openRequests?: ShelterRequest[];
+  deliveredBundles?: Bundle[];
+  nowMs?: number;
+}): DiscrepancyAlert[] {
+  const alerts: DiscrepancyAlert[] = [];
+  const shelters = new Map(
+    locations.filter((l) => l.type === 'SHELTER').map((s) => [s.locationId, s]),
+  );
+
+  // 1. Receipt vs. Packed Quantity Discrepancies & Unverified Aging Handoffs
+  for (const b of deliveredBundles) {
+    if (b.status !== 'DELIVERED') continue;
+    const shelterId = b.targetShelterId ?? '';
+    const shelter = shelters.get(shelterId);
+    const shelterName = shelter?.name ?? (shelterId || 'Unassigned shelter');
+
+    if (b.receivedQty !== undefined && b.receivedQty !== b.qty) {
+      const delta = b.receivedQty - b.qty;
+      const absDelta = Math.abs(delta);
+      const ratio = b.qty > 0 ? absDelta / b.qty : 1;
+      const severity: 'HIGH' | 'MEDIUM' =
+        b.receivedQty === 0 || absDelta >= 3 || ratio >= 0.2 ? 'HIGH' : 'MEDIUM';
+
+      alerts.push({
+        id: `receipt:${b.bundleId}`,
+        kind: 'RECEIPT_MISMATCH',
+        severity,
+        shelterId,
+        shelterName,
+        category: b.category,
+        title:
+          delta < 0
+            ? `Receipt shortfall (${b.receivedQty} of ${b.qty} ${CATEGORY_LABELS[b.category].toLowerCase()})`
+            : `Receipt surplus (${b.receivedQty} vs ${b.qty} packed ${CATEGORY_LABELS[b.category].toLowerCase()})`,
+        detail: `Packed ${formatCategoryQty(b.category, b.qty)}${
+          b.claimedByName ? ` delivered by ${b.claimedByName}` : ''
+        }, shelter confirmed ${b.receivedQty} (${delta > 0 ? `+${delta}` : delta}).`,
+        detectedAt: b.updatedAt || b.deliveredAt || b.createdAt,
+        actionHref: shelterId ? `/shelters/${shelterId}` : '/impact',
+        actionLabel: 'Inspect receipt →',
+      });
+    } else if (b.receivedQty === undefined && b.deliveredAt) {
+      const ageMs = nowMs - Date.parse(b.deliveredAt);
+      if (Number.isFinite(ageMs) && ageMs >= TWO_HOURS_MS) {
+        alerts.push({
+          id: `unverified:${b.bundleId}`,
+          kind: 'UNVERIFIED_HANDOFF_AGING',
+          severity: ageMs >= 12 * 3_600_000 ? 'HIGH' : 'MEDIUM',
+          shelterId,
+          shelterName,
+          category: b.category,
+          title: `Unconfirmed handoff (${formatCategoryQty(b.category, b.qty)})`,
+          detail: `Volunteer marked delivered over ${Math.floor(ageMs / 3_600_000)}h ago, but shelter coordinator has not confirmed receipt.`,
+          detectedAt: b.deliveredAt,
+          actionHref: shelterId ? `/shelters/${shelterId}` : '/impact',
+          actionLabel: 'Confirm receipt →',
+        });
+      }
+    }
+  }
+
+  // Index delivered bundles by shelter + category
+  const deliveredByShelterCat = new Map<string, Bundle[]>();
+  for (const b of deliveredBundles) {
+    if (b.status !== 'DELIVERED' || !b.targetShelterId) continue;
+    const key = `${b.targetShelterId}|${b.category}`;
+    const list = deliveredByShelterCat.get(key) ?? [];
+    list.push(b);
+    deliveredByShelterCat.set(key, list);
+  }
+
+  // Index open requests by shelter + category
+  const openByShelterCat = new Map<string, ShelterRequest[]>();
+  for (const r of openRequests) {
+    if (r.status !== 'OPEN' || r.qtyOpen <= 0) continue;
+    const key = `${r.shelterId}|${r.category}`;
+    const list = openByShelterCat.get(key) ?? [];
+    list.push(r);
+    openByShelterCat.set(key, list);
+  }
+
+  // 2. Stock Ledger Drift & Need-vs-Stock Disagreement
+  for (const shelter of shelters.values()) {
+    for (const category of CATEGORIES) {
+      const report = shelter.stockReports?.[category];
+      if (!report) continue;
+
+      const reportMs = Date.parse(report.reportedAt);
+      if (!Number.isFinite(reportMs)) continue;
+      const reportAgeHours = (nowMs - reportMs) / 3_600_000;
+      const reportStale = reportAgeHours >= 24 || reportAgeHours < -1;
+
+      const key = `${shelter.locationId}|${category}`;
+      const catDeliveries = deliveredByShelterCat.get(key) ?? [];
+
+      // 2a. Delivered items in the 7d window ending at report.reportedAt vs (onHand + issuedLast7Days)
+      let deliveredIn7dBeforeReport = 0;
+      let deliveredAfterReport = 0;
+      for (const b of catDeliveries) {
+        const delivMs = Date.parse(b.deliveredAt || b.updatedAt);
+        if (!Number.isFinite(delivMs)) continue;
+        const effectiveQty = b.receivedQty ?? b.qty;
+        if (delivMs <= reportMs && reportMs - delivMs <= SEVEN_DAYS_MS) {
+          deliveredIn7dBeforeReport += effectiveQty;
+        } else if (delivMs > reportMs) {
+          deliveredAfterReport += effectiveQty;
+        }
+      }
+
+      const accountedFor = report.onHand + report.issuedLast7Days;
+      if (deliveredIn7dBeforeReport > 0 && accountedFor < deliveredIn7dBeforeReport) {
+        const missing = deliveredIn7dBeforeReport - accountedFor;
+        alerts.push({
+          id: `drift:${shelter.locationId}:${category}`,
+          kind: 'STOCK_LEDGER_DRIFT',
+          severity: missing >= 5 ? 'HIGH' : 'MEDIUM',
+          shelterId: shelter.locationId,
+          shelterName: shelter.name,
+          category,
+          title: `Stock ledger mismatch (${missing} ${CATEGORY_LABELS[category].toLowerCase()} unaccounted)`,
+          detail: `${deliveredIn7dBeforeReport} delivered in 7d prior to stock count, but report accounts for only ${accountedFor} (${report.onHand} on hand + ${report.issuedLast7Days} issued).`,
+          detectedAt: report.reportedAt,
+          actionHref: `/shelters/${shelter.locationId}?stock=1`,
+          actionLabel: 'Recount stock →',
+        });
+      } else if (deliveredAfterReport > 0 && !reportStale) {
+        alerts.push({
+          id: `post-delivery:${shelter.locationId}:${category}`,
+          kind: 'UNCOUNTED_DELIVERY',
+          severity: 'MEDIUM',
+          shelterId: shelter.locationId,
+          shelterName: shelter.name,
+          category,
+          title: `Stock count predates ${formatCategoryQty(category, deliveredAfterReport)} delivery`,
+          detail: `${formatCategoryQty(category, deliveredAfterReport)} arrived after the last physical count (${report.onHand} on hand). Update shelter count.`,
+          detectedAt: report.reportedAt,
+          actionHref: `/shelters/${shelter.locationId}?stock=1`,
+          actionLabel: 'Update count →',
+        });
+      }
+
+      // 2b. Urgent Open Need vs. Surplus Physical Stock on Hand
+      const matchingNeeds = openByShelterCat.get(key) ?? [];
+      if (!reportStale && matchingNeeds.length > 0) {
+        const totalOpen = matchingNeeds.reduce((sum, r) => sum + Math.max(0, r.qtyOpen), 0);
+        const hasHighUrgency = matchingNeeds.some((r) => urgency(r) === 'HIGH');
+        const coverHours =
+          report.onHand === 0
+            ? 0
+            : report.issuedLast7Days > 0
+              ? (report.onHand * 168) / report.issuedLast7Days - Math.max(0, reportAgeHours)
+              : Infinity;
+
+        if (
+          totalOpen > 0 &&
+          report.onHand >= totalOpen &&
+          coverHours > 72 &&
+          (hasHighUrgency || report.onHand >= Math.max(15, totalOpen * 1.5))
+        ) {
+          alerts.push({
+            id: `surplus-conflict:${shelter.locationId}:${category}`,
+            kind: 'URGENT_NEED_SURPLUS_STOCK',
+            severity: hasHighUrgency ? 'HIGH' : 'MEDIUM',
+            shelterId: shelter.locationId,
+            shelterName: shelter.name,
+            category,
+            title: `${hasHighUrgency ? 'Urgent need' : 'Open need'} conflicts with ${report.onHand} on-hand stock`,
+            detail: `Shelter requests ${formatCategoryQty(category, totalOpen)} (${
+              hasHighUrgency ? 'HIGH urgency' : 'OPEN'
+            }) while reporting ${report.onHand} on hand (${
+              Number.isFinite(coverHours) ? `~${Math.round(coverHours / 24)}d cover` : '0 weekly use'
+            }).`,
+            detectedAt: report.reportedAt,
+            actionHref: `/shelters/${shelter.locationId}`,
+            actionLabel: 'Reconcile need →',
+          });
+        }
+      }
+    }
+  }
+
+  const severityWeight = { HIGH: 2, MEDIUM: 1 };
+  return alerts.sort(
+    (a, b) =>
+      severityWeight[b.severity] - severityWeight[a.severity] ||
+      b.detectedAt.localeCompare(a.detectedAt) ||
+      a.id.localeCompare(b.id),
   );
 }

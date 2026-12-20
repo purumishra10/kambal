@@ -18,7 +18,9 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ShelterStockForm } from '../components/ShelterStockForm';
 import { api, getErrorMessage } from '../api';
+import { detectDiscrepancies } from '../lib/commandCenter';
 import {
+  AlertBeaconSvg,
   CategoryIllustration,
   ClockSvg,
   MapPinSvg,
@@ -247,6 +249,13 @@ export function ShelterDetailPage({
     refetchInterval: 5_000,
   });
 
+  const deliveredBundlesQuery = useQuery({
+    queryKey: ['bundles', 'DELIVERED', id, devUserId],
+    queryFn: () => api.getBundles({ status: 'DELIVERED', targetShelterId: id }),
+    enabled: Boolean(id),
+    refetchInterval: 8_000,
+  });
+
   const canManage = canManageShelter(id);
   const surge = surgeByShelter?.get(id);
 
@@ -289,6 +298,11 @@ export function ShelterDetailPage({
   const shelter = shelterQuery.data;
   if (cityOf(shelter) !== city) return <OtherCity city={cityOf(shelter)} />;
   const requests = requestsQuery.data ?? [];
+  const shelterDiscrepancies = detectDiscrepancies({
+    locations: [shelter],
+    openRequests: requests.filter((r) => r.status === 'OPEN'),
+    deliveredBundles: deliveredBundlesQuery.data ?? [],
+  });
 
   return (
     <div className="space-y-6">
@@ -361,6 +375,37 @@ export function ShelterDetailPage({
           )}
         </div>
       </div>
+
+      {shelterDiscrepancies.length > 0 && (
+        <section
+          role="region"
+          aria-label="Cross-source mismatch alerts"
+          className="rounded-3xl bg-cranberry-soft/75 border border-cranberry/40 shadow-storybook p-4 sm:p-5 space-y-2.5"
+        >
+          <div className="flex items-center gap-2">
+            <AlertBeaconSvg className="w-5 h-5 text-cranberry shrink-0" />
+            <h2 className="font-display text-base sm:text-lg font-bold text-cranberry-dark">
+              Mismatch Alerts ({shelterDiscrepancies.length})
+            </h2>
+          </div>
+          <ul className="space-y-2 text-xs text-midnight">
+            {shelterDiscrepancies.map((d) => (
+              <li
+                key={d.id}
+                className="rounded-2xl bg-ivory-paper border border-cranberry/25 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div>
+                  <p className="font-bold text-midnight">{d.title}</p>
+                  <p className="text-midnight-muted mt-0.5">{d.detail}</p>
+                </div>
+                <span className="rounded-full bg-cranberry text-ivory px-2.5 py-0.5 text-[10px] font-extrabold uppercase">
+                  {d.severity}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {canManage && shelter.type === 'SHELTER' &&
         <ShelterStockForm key={id} shelter={shelter} open={params.get('stock') === '1'} />}
