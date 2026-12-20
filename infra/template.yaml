@@ -539,6 +539,14 @@ Resources:
             Method: GET
             Auth:
               Authorizer: NONE
+        OptionsProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /{proxy+}
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
         ProxyAny:
           Type: HttpApi
           Properties:
