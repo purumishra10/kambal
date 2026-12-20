@@ -3,7 +3,7 @@ import '../relief.css';
 import { CitySelector, useCity } from '../context/CityContext';
 import { ThemeToggle, useTheme } from './ThemeToggle';
 import { WinterBackground, FestiveLights } from './illustrations/Winter';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { DevUserSwitcher } from './DevUserSwitcher';
 import { SnowflakeIcon } from './illustrations/WinterIcons';
@@ -39,11 +39,12 @@ const routes = NAV_ITEMS.map((item, index) => ({ ...item, icon: icons[index] }))
 
 function Brand() {
   return <Link className="k-logo font-display" to="/" aria-label="Kambal home">
-    <img src="/kambal.svg" width="46" height="46" alt="" /><span>Kambal</span>
+    <img src="/kambal.svg" width="38" height="38" alt="" /><span>Kambal</span>
   </Link>;
 }
 
 const compact = window.matchMedia('(max-width: 959px)');
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function Layout({ topBanner, isColdNightSurge }: {
   topBanner?: React.ReactNode;
@@ -54,6 +55,8 @@ export function Layout({ topBanner, isColdNightSurge }: {
   const [mobile, setMobile] = useState(compact.matches);
   const [collapsed, collapse] = useState(() => localStorage.getItem('kambal-rail') === 'compact');
   const drawer = useRef<HTMLDialogElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const prevStageLeft = useRef<number | null>(null);
   const location = useLocation();
   const { city } = useCity();
   const { user } = useAuth();
@@ -72,20 +75,44 @@ export function Layout({ topBanner, isColdNightSurge }: {
     window.scrollTo({top:0,behavior:'instant'});
   }, [location.pathname, active]);
 
+  // Pure GPU-composited FLIP slide for main stage (1 layout pass total instead of per-frame reflow)
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const prevLeft = prevStageLeft.current;
+    prevStageLeft.current = null;
+    if (!stage || prevLeft === null || mobile || reducedMotion()) return;
+    const dx = prevLeft - stage.getBoundingClientRect().left;
+    if (Math.abs(dx) < 1) return;
+    const anim = stage.animate(
+      [
+        { transform: `translate3d(${dx}px, 0, 0)` },
+        { transform: 'translate3d(0, 0, 0)' },
+      ],
+      { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+    );
+    anim.onfinish = () => window.dispatchEvent(new Event('resize'));
+    return () => anim.cancel();
+  }, [small, mobile]);
+
   function toggle() {
     if (mobile) return drawer.current?.close();
+    if (stageRef.current) {
+      prevStageLeft.current = stageRef.current.getBoundingClientRect().left;
+    }
     localStorage.setItem('kambal-rail', collapsed ? 'expanded' : 'compact');
     collapse(!collapsed);
   }
   const buttonLabel = mobile ? 'Close navigation' : small ? 'Expand sidebar' : 'Collapse sidebar';
-  const panel = <>
+  const panel = <div className="rail-scroll">
     <div className="rail-head">
       <Brand/>
-      <button onClick={toggle} aria-label={buttonLabel} title={buttonLabel} className="rail-button">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d={mobile ? 'M5 5l14 14M19 5 5 19' : 'M15 5l-7 7 7 7'}/>
-        </svg>
-      </button>
+      {mobile && (
+        <button onClick={toggle} aria-label={buttonLabel} title={buttonLabel} className="rail-button">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M5 5l14 14M19 5 5 19"/>
+          </svg>
+        </button>
+      )}
     </div>
     <CitySelector compact={small} onSelect={closeDrawer}/>
     <nav aria-label="Main navigation">
@@ -98,29 +125,24 @@ export function Layout({ topBanner, isColdNightSurge }: {
     </nav>
     <div className="rail-base">
       <ThemeToggle {...theme}/>
-      <div className="initial-slot" aria-hidden={!small}>
-        <div>
-          <button
-            className="initial"
-            tabIndex={small ? 0 : -1}
-            onClick={toggle}
-            aria-label="Expand profile controls"
-            title={user?.name ?? 'Account'}
-          >
-            {user?.name.charAt(0) ?? '♙'}
-          </button>
-        </div>
-      </div>
-      <div className="profile-slot" aria-hidden={small}>
-        <div>
-          <div className="profile">
-            <small>{user?.role.replaceAll('_',' ').toLowerCase() ?? 'Account'}</small>
-            <DevUserSwitcher/>
-          </div>
+      <div className="account-stage">
+        <button
+          className="initial"
+          tabIndex={small ? 0 : -1}
+          aria-hidden={!small}
+          onClick={toggle}
+          aria-label="Expand profile controls"
+          title={user?.name ?? 'Account'}
+        >
+          {user?.name.charAt(0) ?? '♙'}
+        </button>
+        <div className="profile" aria-hidden={small}>
+          <small>{user?.role.replaceAll('_',' ').toLowerCase() ?? 'Account'}</small>
+          <DevUserSwitcher/>
         </div>
       </div>
     </div>
-  </>;
+  </div>;
 
   return <div className={'winter-shell min-h-screen flex flex-col text-midnight ' + (small ? 'compact' : '')}>
     <a href="#main" className="skip">Skip to content</a>
@@ -128,36 +150,43 @@ export function Layout({ topBanner, isColdNightSurge }: {
     {mobile ? <dialog ref={drawer} id="drawer" aria-label="Kambal navigation"
       onClick={e => { if (e.target === drawer.current) drawer.current.close(); }}>
       <div className="rail" onClick={e => { if ((e.target as Element).closest('a')) drawer.current?.close(); }}>{panel}</div>
-    </dialog> : <aside className="rail" onTransitionEnd={e => {
-      if (e.propertyName === 'width') window.dispatchEvent(new Event('resize'));
-    }}>{panel}</aside>}
-    <header className={'mast relative z-30 ' + (isColdNightSurge ? 'cold' : '')}>
-      <div className="top-strip">
-        {mobile ? <>
-          <button className="rail-button" aria-label="Open navigation" aria-controls="drawer" onClick={()=>drawer.current?.showModal()}>
-            <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg>
-          </button>
-          <Brand/>
-        </> : <><SnowflakeIcon className="w-5 h-5 text-pine"/><strong>{active}</strong></>}
-        <div className="ml-auto flex items-center gap-2">
-          {mobile ? <button className="current-city min-h-[44px]" aria-label={'Change city · ' + city} onClick={()=>{
-            drawer.current?.showModal();
-            drawer.current?.querySelector('select')?.focus();
-          }}>{city} ⌄</button> : small && <span className="current-city">{city}</span>}
-          {mobile && <ThemeToggle {...theme}/>}
-          {user&&<Saathi key={user.userId+city}/>}
-          <NotificationBell/>
+    </dialog> : <aside className="rail">
+      <button onClick={toggle} aria-label={buttonLabel} title={buttonLabel} className="rail-edge-toggle">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M15 6l-6 6 6 6"/>
+        </svg>
+      </button>
+      {panel}
+    </aside>}
+    <div ref={stageRef} className="shell-stage flex-1 flex flex-col min-w-0">
+      <header className={'mast relative z-30 ' + (isColdNightSurge ? 'cold' : '')}>
+        <div className="top-strip">
+          {mobile ? <>
+            <button className="rail-button" aria-label="Open navigation" aria-controls="drawer" onClick={()=>drawer.current?.showModal()}>
+              <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg>
+            </button>
+            <Brand/>
+          </> : <><SnowflakeIcon className="w-5 h-5 text-pine"/><strong>{active}</strong></>}
+          <div className="ml-auto flex items-center gap-2">
+            {mobile ? <button className="current-city min-h-[44px]" aria-label={'Change city · ' + city} onClick={()=>{
+              drawer.current?.showModal();
+              drawer.current?.querySelector('select')?.focus();
+            }}>{city} ⌄</button> : small && <span className="current-city">{city}</span>}
+            {mobile && <ThemeToggle {...theme}/>}
+            {user&&<Saathi key={user.userId+city}/>}
+            <NotificationBell/>
+          </div>
         </div>
-      </div>
-      {topBanner}
-      <FestiveLights/>
-    </header>
-    <main id="main" tabIndex={-1} key={location.pathname + (['/live','/my'].includes(location.pathname) ? '' : city)}
-      className={'flex-1 w-full mx-auto animate-page-enter ' + (location.pathname === '/' ? 'home-main' : 'max-w-6xl px-3 sm:px-6 py-6')}>
-      <Outlet/>
-    </main>
-    <footer className="mt-10 border-t border-midnight/10 bg-ivory-paper/80 py-5 px-3 text-center text-xs text-midnight-muted">
-      <strong className="font-display">Kambal</strong> · Winter Hacks 2026 · Community shelter dispatch
-    </footer>
+        {topBanner}
+        <FestiveLights/>
+      </header>
+      <main id="main" tabIndex={-1} key={location.pathname + (['/live','/my'].includes(location.pathname) ? '' : city)}
+        className={'flex-1 w-full mx-auto animate-page-enter ' + (location.pathname === '/' ? 'home-main' : 'max-w-6xl px-3 sm:px-6 py-6')}>
+        <Outlet/>
+      </main>
+      <footer className="mt-10 border-t border-midnight/10 bg-ivory-paper/80 py-5 px-3 text-center text-xs text-midnight-muted">
+        <strong className="font-display">Kambal</strong> · Winter Hacks 2026 · Community shelter dispatch
+      </footer>
+    </div>
   </div>;
 }

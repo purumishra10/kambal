@@ -1,123 +1,132 @@
 .winter-shell {
   --rail: 240px;
-  --rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --rail-dur: .32s;
+  --rail-ease: cubic-bezier(0.2, 0, 0, 1);
+  --rail-dur: .22s;
   padding-left: var(--rail);
-  transition: padding-left var(--rail-dur) var(--rail-ease), background-color .28s, color .25s;
+  overflow-x: clip;
+  transition: background-color .24s, color .22s;
 }
-.winter-shell.compact {--rail: 78px}
+.winter-shell.compact {--rail: 76px}
+.shell-stage {will-change: transform}
 .mast, .rail, .top-strip {background:var(--paper);color:var(--text)}
-.top-strip, .rail-head, .rail-button, .k-logo, .rail nav a, .theme-switch {
-  display:flex; align-items:center;gap:12px;
+.top-strip, .rail-head, .rail-button, .rail-edge-toggle, .k-logo, .rail nav a, .theme-switch {
+  display:flex; align-items:center; gap:12px;
 }
 .top-strip {padding:4px 24px; min-height:54px; font-size:14px}
 .top-strip .theme-switch span {display:none}
 .rail {
   position:fixed; inset:0 auto 0 0; z-index:40; width:var(--rail);
-  height:100dvh; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin;
-  display:flex;flex-direction:column;padding:0 13px 16px;
-  border-right:1px solid var(--line);box-shadow:5px 0 20px #081e3909;
-  transition:width var(--rail-dur) var(--rail-ease), background-color .28s, color .25s;
-  will-change:width;
+  height:100dvh; overflow:visible;
+  border-right:1px solid var(--line); box-shadow:5px 0 20px #081e3909;
+  transition:width var(--rail-dur) var(--rail-ease), background-color .24s, color .22s;
 }
+.rail-scroll {
+  height:100%; width:100%; overflow-y:auto; overflow-x:hidden;
+  scrollbar-width:none; -ms-overflow-style:none;
+  display:flex; flex-direction:column; padding:0 12px 14px;
+}
+.rail-scroll::-webkit-scrollbar {display:none}
 .rail-head {
-  position:relative; justify-content:flex-start; min-height:74px; padding:14px 48px 14px 0; gap:4px;
-  transition:min-height var(--rail-dur) var(--rail-ease), padding var(--rail-dur) var(--rail-ease);
+  height:64px; flex-shrink:0; justify-content:space-between; padding:0; gap:4px;
 }
-.rail-head .rail-button {
-  position:absolute; right:0; top:15px;
-  transition:top var(--rail-dur) var(--rail-ease), right var(--rail-dur) var(--rail-ease), background-color .18s, color .18s;
+.rail-edge-toggle {
+  position:absolute; top:18px; right:-14px; z-index:50;
+  width:28px; height:28px; min-width:28px; min-height:28px; padding:0; gap:0;
+  justify-content:center; border-radius:999px;
+  background:var(--paper); color:var(--sub);
+  border:1px solid var(--line); box-shadow:0 2px 8px #081e391f;
+  transition:background-color .16s, color .16s, border-color .16s, transform .16s;
 }
-.rail-head .rail-button svg {
+.rail-edge-toggle:hover {
+  background:var(--tint); color:var(--accent); border-color:var(--accent); transform:scale(1.06);
+}
+.rail-edge-toggle svg {
   transition:transform var(--rail-dur) var(--rail-ease);
 }
-.rail-button,.theme-switch,.initial {min-height:44px;min-width:44px;justify-content:center;border-radius:12px}
-.rail-button:hover,.theme-switch:hover,.rail nav a:hover {background:var(--tint);color:var(--accent)}
+.compact .rail-edge-toggle svg {transform:rotate(180deg)}
+.rail-button, .theme-switch {min-height:40px; min-width:40px; justify-content:center; border-radius:12px}
+.rail-button:hover, .theme-switch:hover, .rail nav a:hover {background:var(--tint); color:var(--accent)}
 .k-logo {
-  gap:6px; padding-left:2.5px; color:var(--accent); font-weight:800; font-size:26px; letter-spacing:-1px;
-  transition:gap var(--rail-dur) var(--rail-ease);
+  gap:8px; padding-left:6.5px; color:var(--accent); font-weight:800; font-size:25px; letter-spacing:-1px;
+  white-space:nowrap;
 }
-.k-logo img,.rail svg{flex-shrink:0}
-.rail nav {display:grid;gap:3px; padding-block:12px;border-top:1px dashed var(--line)}
-.rail nav a,.rail .theme-switch {
-  min-height:45px; padding:0 12px 0 15.5px; border-radius:12px; font-size:13px; font-weight:700;
+.k-logo img, .rail svg {flex-shrink:0}
+.rail nav {display:grid; grid-template-columns:minmax(0,1fr); gap:2px; padding-block:10px; border-top:1px dashed var(--line)}
+.rail nav a, .rail .theme-switch {
+  min-height:40px; min-width:0; padding:0 0 0 15.5px; border-radius:12px; font-size:13px; font-weight:700;
   white-space:nowrap; justify-content:flex-start; width:100%;
-  transition:gap var(--rail-dur) var(--rail-ease), padding var(--rail-dur) var(--rail-ease), background-color .18s, color .18s, box-shadow .2s;
+  transition:background-color .16s, color .16s, box-shadow .18s;
 }
 .rail :is(.k-logo, nav a, .theme-switch) span {
-  display:inline-block; overflow:hidden; white-space:nowrap; max-width:170px; opacity:1; transform:translateX(0);
-  transition:max-width var(--rail-dur) var(--rail-ease), opacity .2s ease, transform var(--rail-dur) var(--rail-ease);
+  display:block; flex:1 1 0%; min-width:0; overflow:hidden; text-overflow:clip; white-space:nowrap;
+  opacity:1; transform:translate3d(0,0,0);
+  transition:opacity .15s ease, transform var(--rail-dur) var(--rail-ease);
 }
-.rail nav a.here {background:var(--active);color:var(--accent);box-shadow:inset 4px 0 var(--accent)}
+.rail nav a.here {background:var(--active); color:var(--accent); box-shadow:inset 3px 0 var(--accent)}
 .rail nav a.here svg {stroke-width:2.2}
-.rail-base {margin-top:auto;border-top:1px dashed var(--line);padding-top:8px}
-.profile-slot, .initial-slot {
-  display:grid;
-  transition:grid-template-rows var(--rail-dur) var(--rail-ease), opacity .22s ease;
+.compact .rail nav a.here {box-shadow:inset 0 0 0 1.5px var(--accent)}
+.rail-base {margin-top:auto; border-top:1px dashed var(--line); padding-top:8px}
+.account-stage {position:relative; height:64px; margin-top:6px}
+.profile {
+  position:absolute; inset:0; background:var(--tint); padding:8px 12px 4px;
+  border-radius:14px; white-space:nowrap; overflow:hidden;
+  opacity:1; transform:translate3d(0,0,0);
+  transition:opacity .15s ease, transform var(--rail-dur) var(--rail-ease);
 }
-.profile-slot > div, .initial-slot > div {overflow:hidden; min-height:0}
-.profile-slot {grid-template-rows:1fr; opacity:1}
-.initial-slot {grid-template-rows:0fr; opacity:0; pointer-events:none}
-.profile {background:var(--tint);padding:10px 12px 4px;border-radius:15px;margin-top:6px;white-space:nowrap}
-.profile small {font-size:10px;font-weight:800;color:var(--sub);text-transform:uppercase;letter-spacing:.1em}
-.profile #dev-user-select {width:100%;max-width:none;padding:0;border:none;color:var(--text);background:transparent;font-weight:700;font-size:12px}
-.profile .switcher {min-width:0;width:100%}
+.profile small {display:block; font-size:10px; font-weight:800; color:var(--sub); text-transform:uppercase; letter-spacing:.1em}
+.profile #dev-user-select {width:100%; max-width:none; padding:0; border:none; color:var(--text); background:transparent; font-weight:700; font-size:12px}
+.profile .switcher {min-width:0; width:100%}
 .initial {
-  display:flex; align-items:center; justify-content:center; width:44px; height:44px;
-  margin:8px auto 0; background:var(--active); color:var(--accent); font:bold 22px Georgia; border-radius:50%;
-  transform:scale(.85); transition:transform var(--rail-dur) var(--rail-ease), background-color .18s;
+  position:absolute; top:12px; left:5.5px; width:40px; height:40px;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--active); color:var(--accent); font:bold 19px Georgia; border-radius:50%;
+  opacity:0; transform:scale(.82); pointer-events:none;
+  transition:opacity .16s ease, transform var(--rail-dur) var(--rail-ease), background-color .16s;
 }
-.compact .rail-head {min-height:118px; padding-right:0}
-.compact .rail-head .rail-button {top:64px; right:3.5px}
-.compact .rail-head .rail-button svg {transform:rotate(180deg)}
-.compact .rail :is(.k-logo, nav a, .theme-switch) {gap:0; padding-right:0}
 .compact .rail :is(.k-logo, nav a, .theme-switch) span {
-  max-width:0; opacity:0; transform:translateX(-8px); pointer-events:none;
+  opacity:0; transform:translate3d(-6px,0,0); pointer-events:none;
 }
-.compact .profile-slot {grid-template-rows:0fr; opacity:0; pointer-events:none}
-.compact .initial-slot {grid-template-rows:1fr; opacity:1; pointer-events:auto}
-.compact .initial {transform:scale(1)}
+.compact .profile {opacity:0; transform:translate3d(-8px,0,0); pointer-events:none}
+.compact .initial {opacity:1; transform:scale(1); pointer-events:auto}
 .compact .rail nav a:is(:hover,:focus-visible)::after {
-  content:attr(aria-label); position:fixed;left:84px;color:#fff7df;background:#14283f;
-  padding:8px 12px;border-radius:9px; box-shadow:0 4px 12px #0003;pointer-events:none;z-index:60;
+  content:attr(aria-label); position:fixed; left:84px; color:#fff7df; background:#14283f;
+  padding:7px 11px; border-radius:9px; box-shadow:0 4px 12px #0003; pointer-events:none; z-index:60;
 }
-#drawer {margin:0;max-height:100dvh;max-width:100vw;padding:0;border:none;background:transparent}
-#drawer::backdrop {background:#05142799;backdrop-filter:blur(4px)}
-#drawer .rail {position:relative;width:min(286px,88vw);animation: slide-in .23s ease-out}
+#drawer {margin:0; max-height:100dvh; max-width:100vw; padding:0; border:none; background:transparent}
+#drawer::backdrop {background:#05142799; backdrop-filter:blur(4px)}
+#drawer .rail {position:relative; width:min(286px,88vw); animation:slide-in .22s ease-out}
 body:has(#drawer[open]) {overflow:hidden}
 @keyframes slide-in {from {transform:translateX(-100%)}}
 .mast .lights {height:25px}
 .mast .lights svg {min-width:0}
 @media(max-width:959px) {
   .winter-shell {padding-left:0}
-  .top-strip {padding-inline:6px 12px;gap:3px}
-  .top-strip .k-logo {font-size:21px;gap:3px}
-  .top-strip .k-logo img {width:36px}
+  .top-strip {padding-inline:6px 12px; gap:3px}
+  .top-strip .k-logo {font-size:21px; gap:3px; padding-left:0}
+  .top-strip .k-logo img {width:34px; height:34px}
   .mast .lights svg:nth-child(n+4) {display:none}
 }
 @media(min-width:960px) and (max-width:1230px) {
-  .winter-shell:not(.compact) .stats {grid-template-columns: repeat(2,minmax(0,1fr))}
+  .winter-shell:not(.compact) .stats {grid-template-columns:repeat(2,minmax(0,1fr))}
   .winter-shell:not(.compact) .stats a:nth-child(3) {border:0}
 }
 @media(prefers-reduced-motion:reduce) {
   .winter-shell {--rail-dur:0s}
-  .winter-shell,.rail,#drawer .rail,.rail * {transition:none !important;animation:none !important}
+  .winter-shell, .rail, #drawer .rail, .rail * {transition:none !important; animation:none !important}
 }
 .city-picker {
   position:relative; display:flex; align-items:center; justify-content:flex-start; gap:10px;
-  background:var(--tint); padding:0 12px 0 15.5px; margin-bottom:12px; min-height:45px;
+  background:var(--tint); padding:0 12px 0 15.5px; margin-bottom:10px; min-height:42px; flex-shrink:0;
   border-radius:12px; color:var(--accent); overflow:hidden;
-  transition:gap var(--rail-dur) var(--rail-ease), padding var(--rail-dur) var(--rail-ease), background-color .18s;
 }
 .city-picker select {
   border:none; background:transparent; color:var(--text); font-size:14px; font-weight:800;
-  width:100%; min-height:44px; cursor:pointer;
-  transition:opacity .2s ease;
+  width:100%; min-height:42px; cursor:pointer; opacity:1;
+  transition:opacity .15s ease;
 }
-.city-picker.mini {gap:0; padding-right:0}
-.city-picker.mini select {position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.city-picker.mini select {position:absolute; inset:0; opacity:0; width:100%; height:100%}
 .city-picker:focus-within {outline:2px solid var(--gold)}
-.current-city {font-size:12px;font-weight:700;color:var(--sub)}
+.current-city {font-size:12px; font-weight:700; color:var(--sub)}
 @media(max-width:365px){.top-strip .k-logo img {display:none}.top-strip .ml-auto {gap:0}}
 @media(max-width:400px){
   .top-strip .k-logo {font-size:19px}
@@ -125,8 +134,8 @@ body:has(#drawer[open]) {overflow:hidden}
   .top-strip .ml-auto {gap:1px}
 }
 .compact .rail .theme-switch:is(:hover,:focus-visible)::after {
-  position:fixed;left:84px;padding:8px 12px;color:#fff7df;background:#14283f;border-radius:9px;
-  content:attr(title);box-shadow:0 4px 12px #0003;pointer-events:none;z-index:60;
+  position:fixed; left:84px; padding:7px 11px; color:#fff7df; background:#14283f; border-radius:9px;
+  content:attr(title); box-shadow:0 4px 12px #0003; pointer-events:none; z-index:60;
 }
 
 /* Amber lettering and lantern gold for the current destination. */
@@ -137,14 +146,22 @@ body:has(#drawer[open]) {overflow:hidden}
   --line:#f2c76b30;
   background:linear-gradient(160deg,#17140e 0,#0d0d0f 26%,#0c0c0e 85%,#15130e);
   border-color:var(--line);
-  scrollbar-color:#6d572e #0e0e0f;
+}
+[data-theme=dark] .rail-edge-toggle {
+  background:#181612; color:var(--accent); border-color:var(--line); box-shadow:0 2px 10px #0009;
+}
+[data-theme=dark] .rail-edge-toggle:hover {
+  background:#2a2315; border-color:var(--accent);
 }
 [data-theme=dark] .rail :is(.city-picker,.profile) {box-shadow:inset 0 0 0 1px var(--line)}
 [data-theme=dark] .rail :is(.city-picker select,.profile select,.profile option,.profile .text-midnight) {color:var(--text)}
 [data-theme=dark] .rail nav a.here {
   color:#ffdd76;
   background:linear-gradient(95deg,#493711,#2b2212);
-  box-shadow:inset 4px 0 var(--accent),inset 0 0 0 1px #ffce462d;
+  box-shadow:inset 3px 0 var(--accent), inset 0 0 0 1px #ffce462d;
+}
+[data-theme=dark] .compact .rail nav a.here {
+  box-shadow:inset 0 0 0 1.5px var(--accent);
 }
 [data-theme=dark] .rail nav a.here svg {filter:drop-shadow(0 0 5px #ffc94055)}
 [data-theme=dark] .rail :is(a,button,select):focus-visible {outline-color:var(--gold)}
