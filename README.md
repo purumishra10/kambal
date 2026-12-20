@@ -2,6 +2,9 @@
 
 **Every donation, to the right door.**
 
+- **Live Demo:** https://main.d2jq2rxlpwggyd.amplifyapp.com/
+- **Video Demo:** https://youtu.be/OPI2lfbOwnY
+
 Kambal is a Winter Hacks 2026 project for winter relief in Delhi and Hyderabad. Donation hubs log supplies, volunteers claim bundles, and shelters confirm the quantities they receive. The Winter Crisis Command Center helps NGO staff find uncovered needs, compare supply with demand and see where stock may run out.
 
 [Project overview and feature directory](PROJECT_OVERVIEW.md) · [Command Center guide](docs/COMMAND_CENTER.md) · [Design decisions](docs/DECISIONS.md)
