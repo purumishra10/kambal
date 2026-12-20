@@ -1,3 +1,4 @@
+import { Replay } from '../components/Replay';
 import { useCity } from '../context/CityContext';
 import { Building } from '../components/illustrations/Building';
 import { KnittedPattern, AmbientGlow, Pine } from '../components/illustrations/Winter';
@@ -97,6 +98,7 @@ export function ImpactPage() {
         </div>
       </section>
 
+      <Replay locations={locationsQuery.data??[]}/>
       {error && (
         <ErrorAlert
           error={error}

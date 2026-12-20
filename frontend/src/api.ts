@@ -1,3 +1,4 @@
+import { AnswerSchema, PassSchema, type Approval } from '@blanket-run/shared';
 import {
   ActivitySchema,
   ApiErrorBodySchema,
@@ -160,6 +161,10 @@ async function request<T>(
 }
 
 export const api = {
+  ask: (city:City,question:string) => request('/saathi',{method:'POST',body:{city,question},schema:AnswerSchema}),
+  settings: () => request('/dispatch/settings',{schema:z.object({threshold:z.number()})}),
+  approve: (body:Approval) => request('/dispatch/approve',{method:'POST',body,schema:z.object({summary:z.string(),invited:z.boolean()})}),
+  pass: (id:string,stage:'pickup'|'receipt')=>request('/bundles/'+encodeURIComponent(id)+'/pass',{method:'POST',body:{stage},schema:PassSchema}),
   getHealth: (): Promise<HealthResponse> =>
     request('/health', { schema: HealthResponseSchema }),
 
@@ -228,9 +233,9 @@ export const api = {
       schema: BundleSchema,
     }),
 
-  pickupBundle: (id: string): Promise<Bundle> =>
+  pickupBundle: (id: string, code?:string): Promise<Bundle> =>
     request(`/bundles/${encodeURIComponent(id)}/pickup`, {
-      method: 'POST',
+      method: 'POST', body:{code},
       schema: BundleSchema,
     }),
 

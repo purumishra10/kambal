@@ -6,6 +6,18 @@ Kambal is a Winter Hacks 2026 project for winter relief in Delhi and Hyderabad. 
 
 [Project overview and feature directory](PROJECT_OVERVIEW.md) · [Command Center guide](docs/COMMAND_CENTER.md) · [Design decisions](docs/DECISIONS.md)
 
+## Winter Hacks walkthrough
+
+All five features work locally without API keys. Run `npm ci` after updating dependencies and restart the API and frontend. Existing seeded tables can stay in place.
+
+1. Sign in as **Root** and open the [Cold Wave Simulator](http://localhost:5173/command-center?tool=cold). Move the low to 4°C and vary the horizon, growth, volunteers and carrying capacity. Scenario mode cannot publish trips.
+2. Choose [Optimize dispatch](http://localhost:5173/command-center?tool=dispatch) to compare nearest-first routes with the prioritized plan based on current records. **Review & approve dispatch** opens a confirmation. Approving sends volunteer alerts using the configured notifier. For demos, use `NOTIFIER_MODE=inapp`.
+3. Open **Ask Saathi** in the top bar (sparkle on mobile). Try “Which shelters need blankets most urgently?”, “Plan dispatch with 3 volunteers” and “What happens at 4°C?”. Staff can jump to planning. A volunteer sees actions they can perform.
+4. Follow the [QR walkthrough](PROJECT_OVERVIEW.md#qr-handoffs) with two browser tabs. Camera access requires localhost or HTTPS. An uploaded QR image or pasted code works too.
+5. Open [Impact Replay](http://localhost:5173/impact?replay=1). Play, pause, restart, change speed or scrub through recorded milestones. A fresh city needs trip activity first.
+
+Saathi defaults to local, rule-based tools. To enable optional Bedrock assistance, set `SAATHI_MODE=bedrock` and `BEDROCK_MODEL_ID` in the API process environment and configure an AWS profile or workload role with `bedrock:InvokeModel` in the selected region. SAM accepts `SaathiMode` and `BedrockModelId`. Keep AWS credentials out of frontend variables and source control. The local API reads process variables directly. Restart it after changes.
+
 ## Run locally
 
 Use Node.js 20 or later, npm and Docker with Compose. Start Docker first. The default demo runs without AWS credentials. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.

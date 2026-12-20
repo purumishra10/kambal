@@ -208,7 +208,7 @@ export async function releaseBundleOperation(
       : { ':claimed': 'CLAIMED', ':inTransit': 'IN_TRANSIT' };
 
     const bundleUpdateExpr =
-      'SET #status = :available, rerouteNeeded = :false, updatedAt = :now REMOVE claimedBy, claimedByName, claimedAt, claimExpiresAt, pickedUpAt, requestId, targetShelterId, assignedAt, rerouteReason';
+      'SET #status = :available, rerouteNeeded = :false, updatedAt = :now REMOVE claimedBy, claimedByName, claimedAt, claimExpiresAt, pickedUpAt, pickupVerifiedAt, handoffDigest, handoffExpiry, handoffStage, handoffVersion, requestId, targetShelterId, assignedAt, rerouteReason';
 
     try {
       if (bundle.requestId) {

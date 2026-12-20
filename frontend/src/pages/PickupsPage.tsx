@@ -57,6 +57,28 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
     refetchInterval: 5_000,
   });
 
+  const dispatch=useQuery({
+    queryKey:['activity','dispatch',devUserId,city],queryFn:()=>api.getActivity(100,city),refetchInterval:10000,
+  });
+  const currentNeeds=useQuery({
+    queryKey:['requests','OPEN',devUserId,city],queryFn:()=>api.getRequests({status:'OPEN'},city),refetchInterval:10000,
+  });
+  const latest=dispatch.data?.find(a=>a.type==='DISPATCH_APPROVED');
+  const suggestions=new Map<string,{requestId:string;shelter:string}>();
+  if(latest?.createdAt&&Date.now()-Date.parse(latest.createdAt)<10800000&&Array.isArray(latest.meta?.routes)){
+    const open=new Set(currentNeeds.data?.filter(r=>r.qtyOpen>0).map(r=>r.requestId));
+    for(const route of latest.meta.routes)if(open.has(route.requestId))suggestions.set(route.bundleId,route);
+  }
+  const accept=useMutation({
+    mutationFn:(requestId:string)=>api.assignBundle(claimed!.bundleId,requestId),
+    onSuccess:updated=>{
+      setClaimed(updated);
+      void queryClient.invalidateQueries();
+      showToast('Destination reserved. Continue to My Deliveries.','success');
+    },
+    onError:error=>showToast(getErrorMessage(error)+' Choose another shelter in My Deliveries.','warning'),
+  });
+
   const cpQuery = useQuery({
     queryKey: ['locations', 'COLLECTION_POINT', devUserId, city],
     queryFn: () => api.getLocations(city, 'COLLECTION_POINT'),
@@ -223,7 +245,8 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
           </svg>
         </div>
         <h2 className="text-2xl font-bold" id="claimed-title">Bundle claimed!</h2>
-        <p className="my-3">Choose a shelter for {formatCategoryQty(claimed.category,claimed.qty)}.</p>
+        <p className="my-3">{claimed.requestId?'Destination reserved for ':'Choose a shelter for '}{formatCategoryQty(claimed.category,claimed.qty)}.</p>
+        {!claimed.requestId&&suggestions.has(claimed.bundleId)&&<button className="relief-chip mb-3" disabled={accept.isPending} onClick={()=>accept.mutate(suggestions.get(claimed.bundleId)!.requestId)}>Reserve for {suggestions.get(claimed.bundleId)!.shelter}</button>}
         <Link className="block rounded-lg bg-pine text-ivory font-bold p-3" to="/my">Continue to My Deliveries →</Link>
         <Link className="cc-live-link block" to={'/live?bundle=' + claimed.bundleId}>Open Live Delivery →</Link>
         <button className="mt-3 min-h-11" onClick={()=>receipt.current?.close()}>Keep browsing</button>
@@ -327,6 +350,7 @@ export function PickupsPage({ topSlot }: { topSlot?: React.ReactNode }) {
                     </p>
                   </div>
 
+                  {suggestions.has(bundle.bundleId)&&<p className="supply-tag">Suggested → {suggestions.get(bundle.bundleId)!.shelter}</p>}
                   {bundle.note && (
                     <p className="text-xs text-midnight-muted bg-frost-light/60 rounded-xl px-3.5 py-2.5 border border-frost-deep/70 italic">
                       “{bundle.note}”

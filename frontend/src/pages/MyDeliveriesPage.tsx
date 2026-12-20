@@ -1,3 +1,4 @@
+import { Handoff, Receipt } from '../components/Handoff';
 import { cityOf } from '@blanket-run/shared';
 import { BlanketVan, Chalet } from '../components/illustrations/WinterNeighborhoodScene';
 import { Pine, Snowfall } from '../components/illustrations/Winter';
@@ -393,6 +394,7 @@ export function MyDeliveriesPage() {
                     </button>
                   )}
 
+                  {bundle.status==='CLAIMED' && hasValidDestination && <Handoff scan stage="pickup" bundle={bundle}/>}
                   {bundle.status === 'CLAIMED' && hasValidDestination && (
                     <button
                       type="button"
@@ -442,7 +444,7 @@ export function MyDeliveriesPage() {
               return (
                 <div
                   key={b.bundleId}
-                  className="rounded-2xl bg-ivory-paper border border-pine/25 p-4 flex items-center justify-between gap-3 shadow-sm"
+                  className="rounded-2xl bg-ivory-paper border border-pine/25 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm"
                 >
                   <div className="flex items-center gap-3">
                     <div className="h-11 w-11 shrink-0 rounded-xl bg-pine-soft flex items-center justify-center">
@@ -458,13 +460,14 @@ export function MyDeliveriesPage() {
                       </p>
                     </div>
                   </div>
+                  <Receipt bundle={b} from={locationMap.get(b.collectionPointId)?.name??b.collectionPointId} to={shelter?.name??b.targetShelterId??''}/>
                   {b.receivedQty !== undefined ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-pine text-ivory px-3 py-1 text-xs font-bold shrink-0">
                       <CheckRibbonSvg className="w-3.5 h-3.5" />
                       Confirmed ({b.receivedQty})
                     </span>
                   ) : (
-                    <StatusBadge status={b.status} />
+                    <Handoff stage="receipt" bundle={b}/>
                   )}
                 </div>
               );

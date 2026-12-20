@@ -1,3 +1,4 @@
+import { Handoff } from '../components/Handoff';
 import { cityOf } from '@blanket-run/shared';
 import { OtherCity } from '../context/CityContext';
 import { useCity } from '../context/CityContext';
@@ -310,6 +311,7 @@ export function CollectionPointDetailPage({
                   </div>
                 </div>
 
+                {canManage && b.status==='CLAIMED' && b.requestId && <Handoff stage="pickup" bundle={b}/>}
                 {canManage && b.status === 'AVAILABLE' && (
                   <button
                     type="button"

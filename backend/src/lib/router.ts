@@ -42,7 +42,7 @@ export function jsonResponse(
   return {
     statusCode,
     headers: corsHeaders(),
-    body: JSON.stringify(payload),
+    body: JSON.stringify(payload, (key,value) => key.startsWith('handoff') ? undefined : value),
   };
 }
 

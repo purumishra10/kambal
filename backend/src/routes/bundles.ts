@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { issuePass, passCheck } from '../lib/handoff.js';
 import { cityOf } from '@blanket-run/shared';
 import { TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import {
@@ -365,7 +367,17 @@ export function registerBundleRoutes(router: Router): void {
     return updatedBundle!;
   });
 
-  router.post('/bundles/:id/pickup', async ({ event, params }) => {
+  router.post('/bundles/:id/pass', async ctx => {
+    const user=await getUser(ctx.event);
+    const {stage}=z.object({stage:z.enum(['pickup','receipt'])}).parse(ctx.parseJsonBody());
+    const bundle=await getBundleById(ctx.params.id!,true);
+    if(!bundle) throw notFoundError('Bundle not found');
+    return issuePass(bundle,user,stage);
+  });
+
+  router.post('/bundles/:id/pickup', async ({ event, params, parseJsonBody }) => {
+    const {code}=z.object({code:z.string().min(1).max(300).optional()}).parse(parseJsonBody());
+    const pass=passCheck(code,'pickup');
     const user = await getUser(event);
     requireRoles(user, ['VOLUNTEER']);
     const bundleId = params.id!;
@@ -376,11 +388,12 @@ export function registerBundleRoutes(router: Router): void {
         new UpdateCommand({
           TableName: tableName('Bundles'),
           Key: { bundleId },
-          UpdateExpression: 'SET #status = :inTransit, pickedUpAt = :now, updatedAt = :now',
+          UpdateExpression: 'SET #status = :inTransit, pickedUpAt = :now, updatedAt = :now' + pass.update,
           ConditionExpression:
-            'attribute_exists(bundleId) AND claimedBy = :caller AND #status = :claimed AND attribute_exists(requestId)',
+            'attribute_exists(bundleId) AND claimedBy = :caller AND #status = :claimed AND attribute_exists(requestId)' + pass.condition,
           ExpressionAttributeNames: { '#status': 'status' },
           ExpressionAttributeValues: {
+            ...pass.values,
             ':inTransit': 'IN_TRANSIT',
             ':claimed': 'CLAIMED',
             ':caller': user.userId,
@@ -411,6 +424,7 @@ export function registerBundleRoutes(router: Router): void {
         if (current.claimedBy && current.claimedBy !== user.userId) {
           throw forbiddenError('You can only pick up a bundle you claimed');
         }
+        if (code) throw conflictError('INVALID_STATE','Pickup code expired, replaced or already used.');
         if (current.status === 'CLAIMED' && !current.requestId) {
           throw conflictError(
             'NEEDS_DESTINATION',
@@ -556,6 +570,7 @@ export function registerBundleRoutes(router: Router): void {
     const user = await getUser(ctx.event);
     const bundleId = ctx.params.id!;
     const body = ConfirmReceiptBodySchema.parse(ctx.parseJsonBody());
+    const pass=passCheck(body.code,'receipt');
 
     const bundle = await getBundleById(bundleId, true);
     if (!bundle) {
@@ -579,11 +594,12 @@ export function registerBundleRoutes(router: Router): void {
         new UpdateCommand({
           TableName: tableName('Bundles'),
           Key: { bundleId },
-          UpdateExpression: 'SET receivedQty = :receivedQty, updatedAt = :now',
+          UpdateExpression: 'SET receivedQty = :receivedQty, updatedAt = :now' + pass.update,
           ConditionExpression:
-            'attribute_exists(bundleId) AND #status = :delivered AND attribute_not_exists(receivedQty)',
+            'attribute_exists(bundleId) AND #status = :delivered AND attribute_not_exists(receivedQty)' + pass.condition,
           ExpressionAttributeNames: { '#status': 'status' },
           ExpressionAttributeValues: {
+            ...pass.values,
             ':receivedQty': body.receivedQty,
             ':delivered': 'DELIVERED',
             ':now': now,
@@ -594,7 +610,7 @@ export function registerBundleRoutes(router: Router): void {
       confirmedBundle = res.Attributes as Bundle;
     } catch (err: any) {
       if (err?.name === 'ConditionalCheckFailedException') {
-        throw conflictError('INVALID_STATE', 'Receipt has already been confirmed for this bundle');
+        throw conflictError('INVALID_STATE', body.code ? 'Receipt code expired, replaced or already used.' : 'Receipt has already been confirmed for this bundle');
       }
       throw err;
     }
@@ -673,7 +689,7 @@ export function registerBundleRoutes(router: Router): void {
         type: 'DISCREPANCY',
         actorId: user.userId,
         actorName: user.name,
-        summary: `Receipt discrepancy at ${shelterName}: expected ${bundle.qty}, received ${body.receivedQty} ${bundle.category.toLowerCase()}`,
+        summary: `Receipt discrepancy at ${shelterName}: expected ${bundle.qty}, received ${formatCategoryQty(bundle.category, body.receivedQty)}`,
         entityId: bundleId,
         meta: {
           expectedQty: bundle.qty,

@@ -1,3 +1,4 @@
+import { Handoff } from '../components/Handoff';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -191,7 +192,9 @@ function Trip({bundle:b, hub, directory, viewer, select}: {
               </button> : <p>Only the assigned volunteer can update this trip.</p>}
           {target && <Link className="cc-live-link" to={'/shelters/' + target.locationId}>
             {canManageShelter(target.locationId) ? 'Manage shelter needs' : 'View shelter needs'} →</Link>}
-          {owner && !delivered && <Link className="text-xs underline" to="/my">Manage claim in My Deliveries</Link>}
+          {owner&&b.status==='CLAIMED'&&target&&<Handoff scan stage="pickup" bundle={b}/>}
+            {owner&&delivered&&b.receivedQty===undefined&&<Handoff stage="receipt" bundle={b}/>}
+            {owner && !delivered && <Link className="text-xs underline" to="/my">Manage claim in My Deliveries</Link>}
         </section>
         <section className="live-panel trip-feed">
           <h2>Event timeline</h2>

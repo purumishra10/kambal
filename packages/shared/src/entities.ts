@@ -59,6 +59,8 @@ export const BundleSchema = z.object({
   assignedAt: z.string().optional(),
   pickedUpAt: z.string().optional(),
   deliveredAt: z.string().optional(),
+  pickupVerifiedAt: z.string().optional(),
+  receiptVerifiedAt: z.string().optional(),
   receivedQty: z.number().int().min(0).optional(),
   rerouteNeeded: z.boolean().default(false),
   rerouteReason: z.string().optional(),

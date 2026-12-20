@@ -62,6 +62,7 @@ export type LocationType = z.infer<typeof LocationTypeSchema>;
 export const NOTIFICATION_TYPES = [
   'BUNDLE_REROUTE_NEEDED',
   'CLAIM_EXPIRED',
+  'DISPATCH_INVITE',
   'DELIVERY_RECEIVED',
   'COLD_NIGHT_ALERT',
 ] as const;

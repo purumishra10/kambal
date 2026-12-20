@@ -46,6 +46,7 @@ export const AssignBundleBodySchema = z.object({
 export type AssignBundleBody = z.infer<typeof AssignBundleBodySchema>;
 
 export const ConfirmReceiptBodySchema = z.object({
+  code: z.string().min(1).max(300).optional(),
   receivedQty: z.number().int().min(0).max(200),
 });
 export type ConfirmReceiptBody = z.infer<typeof ConfirmReceiptBodySchema>;

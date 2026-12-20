@@ -1,0 +1,76 @@
+/* Shared controls for planning, replay and handoffs */
+.relief-panel,.relief-dialog {color:var(--text);background:var(--paper);border:1px solid var(--line);border-radius:22px;font-size:14px;box-shadow:0 12px 30px #0c18200c}
+.relief-panel {padding:clamp(14px,2vw,24px);scroll-margin-top:18px;min-width:0}
+.relief-heading,.relief-dialog header,.relief-row,.ask-saathi,.saathi-form {display:flex;align-items:center;gap:10px}
+.relief-row,.relief-heading {flex-wrap:wrap}
+.relief-heading,.relief-dialog header {justify-content:space-between}
+.relief-heading h2,.relief-dialog h2 {font-size:clamp(21px,2.1vw,27px);line-height:1.25}
+.plan-body h3,.saathi-log h3 {font-size:21px}
+.relief-heading small,.replay-story>small {font-weight:800;text-transform:uppercase;letter-spacing:.12em;font-size:11px;color:var(--gold)}
+.relief-primary,.relief-chip,.relief-link,.ask-saathi {min-height:42px;padding:10px 15px;font-size:13px;font-weight:800;border-radius:12px;line-height:1.35}
+.relief-primary {color:#201605;background:linear-gradient(110deg,#ffe39b,#ffbf44);box-shadow:0 2px 0 #b87c23}
+.relief-chip,.ask-saathi {color:var(--accent);border:1px solid var(--line);background:var(--tint)}
+.relief-link {padding-inline:0;text-decoration:underline;text-underline-offset:4px;color:var(--accent)}
+.relief-chip:hover,.ask-saathi:hover,.relief-chip[aria-pressed=true] {border-color:var(--accent);background:var(--active)}
+.relief-primary:enabled:hover {filter:brightness(1.06)}
+.relief-primary:disabled,.relief-chip:disabled {opacity:.55;cursor:default}
+.relief-note,.relief-panel small:not(.relief-heading small),.relief-dialog small {color:var(--sub);font-size:12px}
+.relief-note {margin-top:6px}
+.plan-body,.scan-panel,.pass-view,.relief-dialog>div {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.plan-body {margin-top:20px;border-top:1px dashed var(--line);padding-top:18px}
+.plan-controls,.relief-stats,.plan-compare,.relief-grid {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.relief-stats {grid-template-columns:repeat(4,minmax(0,1fr))}
+.plan-controls label,.scan-panel label {display:grid;gap:6px;align-content:space-between;font-size:13px;font-weight:bold}
+.plan-body input[type=range] {accent-color:var(--accent);width:100%;height:30px;cursor:pointer}
+.plan-body select,.relief-dialog input {min-width:0;max-width:100%;border-radius:10px;padding:9px;color:var(--text);background:var(--paper);border:1px solid var(--line);font-size:14px}
+.relief-stats span,.plan-compare button,.replay-story {padding:14px;border-radius:16px;background:var(--tint);font-size:12px;font-weight:700}
+.relief-stats b {display:block;font:800 28px/1.35 Georgia,serif;color:var(--accent)}
+.supply-tag {background:var(--tint);color:var(--accent);border:1px solid var(--line);border-radius:9px;font-size:12px;font-weight:700;padding:6px 9px}
+.relief-grid {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px}
+.plan-compare {grid-template-columns:repeat(2,minmax(0,1fr))}
+.plan-compare button {display:grid;text-align:left;gap:3px;border:1px solid var(--line)}
+.plan-compare button[aria-pressed=true] {background:var(--active);border-color:var(--accent)}
+.plan-compare strong {color:var(--accent);font-size:14px}
+.route-list {max-height:276px;overflow:auto;scrollbar-width:thin}
+.route-list>div,.replay-story>div {padding-block:12px;border-bottom:1px dashed var(--line);font-size:13px}
+.replay-story>div:first-of-type {color:var(--accent);font-size:18px}
+.replay-story>strong {display:block;margin-top:10px}
+.relief-map {position:relative;isolation:isolate;overflow:hidden;border-radius:18px;height:375px;border:1px solid var(--line)}
+.relief-map .leaflet-container {height:100%;width:100%}
+.relief-map.frigid:after {content:"";position:absolute;inset:0;pointer-events:none;z-index:450;background:radial-gradient(circle,#fff 1.5px,transparent 2px) 0 0 / 89px 83px,radial-gradient(circle,#fff9 1px,transparent 2px) 0 0 / 61px 49px;box-shadow:inset 0 0 55px #86c9ffbb}
+.gold-path {filter:drop-shadow(0 1px 2px #4e2a05)}
+@media(prefers-reduced-motion:no-preference){
+  .gold-path {animation:gold-flow 1.2s linear infinite}
+  .relief-map.frigid:after {animation:frost-drift 6s linear infinite}
+}
+@keyframes gold-flow {to {stroke-dashoffset:-36}}
+@keyframes frost-drift {to {background-position:89px 166px,-61px 147px}}
+.ask-saathi {padding:6px 12px;gap:6px}
+.relief-dialog {padding:0;width:min(475px,94vw);max-height:90dvh;margin:auto;overflow:auto;overscroll-behavior:contain}
+.relief-dialog::backdrop {background:#030611ad;backdrop-filter:blur(5px)}
+.relief-dialog>div {padding:clamp(14px,3vw,24px)}
+.relief-dialog header button {font-size:24px;height:42px;width:42px;border-radius:50%;background:var(--tint)}
+.relief-dialog code {overflow-wrap:anywhere;font-size:12px}
+.pass-view {text-align:center;justify-items:center}
+.pass-view svg,.scan-panel video {max-width:100%;height:auto;border-radius:14px}
+.saathi-form input {flex:1}
+.saathi-log {max-height:40dvh;overflow-y:auto;overflow-wrap:anywhere;scrollbar-width:thin}
+.saathi-log h3 {margin:20px auto}
+.question,.answer {white-space:pre-line;border-radius:14px;padding:12px 14px;margin:8px 0;line-height:1.75}
+.question {margin-left:auto;max-width:90%;width:fit-content;background:var(--active);color:var(--accent);font-weight:700}
+.answer {background:var(--tint)}
+@media(max-width:1050px){.relief-grid{grid-template-columns:minmax(0,1fr)}.relief-map{height:300px}}
+@media(max-width:670px){
+  .ask-saathi span {display:none}
+  .ask-saathi {padding:6px}
+  .relief-stats,.plan-controls {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .plan-compare button,.relief-stats span {padding:10px}
+  .plan-controls label {min-width:0}
+  .relief-row {gap:6px}
+  .relief-chip,.relief-primary {padding:9px;font-size:12px}
+}
+@media(max-width:450px){.top-strip .k-logo img{display:none}.top-strip .ml-auto{gap:0}.top-strip .rail-button,.top-strip .theme-switch{min-width:38px}}
+@media(max-width:355px){.top-strip .k-logo span{display:none}.top-strip .k-logo img{display:block;width:30px}}
+#planner {overflow-anchor:none}
+.relief-dialog>div {overflow-wrap:anywhere}
+body:has(.relief-dialog[open]) {overflow:hidden}

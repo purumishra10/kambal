@@ -43,6 +43,10 @@ Parameters:
     AllowedValues:
       - mock
       - bedrock
+  SaathiMode:
+    Type: String
+    Default: local
+    AllowedValues: [local, bedrock]
   BedrockModelId:
     Type: String
     Default: amazon.nova-lite-v1:0
@@ -70,6 +74,7 @@ Globals:
         WEATHER_MODE: !Ref WeatherMode
         COLD_THRESHOLD_C: !Ref ColdThresholdC
         CLASSIFIER_MODE: !Ref ClassifierMode
+        SAATHI_MODE: !Ref SaathiMode
         BEDROCK_MODEL_ID: !Ref BedrockModelId
         INTAKE_BUCKET: !Ref IntakeBucket
         CORS_ORIGIN: !Ref CorsOrigin

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Briefing } from '../components/command-center/Briefing';
 import { DispatchActivity } from '../components/command-center/DispatchActivity';
@@ -9,6 +9,8 @@ import { ErrorAlert, SkeletonList } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useCommandCenter, type WeatherProps } from '../hooks/useCommandCenter';
 import { allNeeds, canViewCommandCenter, type Filters } from '../lib/commandCenter';
+
+const Planner=lazy(()=>import('../components/Planner').then(m=>({default:m.Planner})));
 
 export function CommandCenterPage(props: WeatherProps) {
   const { authMode, devUserId, user, isLoading, signIn } = useAuth();
@@ -42,6 +44,7 @@ function Dashboard({ scope, ...weather }: WeatherProps & { scope: string }) {
       <p className="font-bold mb-1">{label} {query.data ? '· showing last known data' : 'unavailable'}</p>
       <ErrorAlert error={query.error} onRetry={() => void query.refetch()} />
     </div>)}
+    <Suspense fallback={<p>Loading planning tools…</p>}><Planner data={data} scope={scope}/></Suspense>
     <NeedsExplorer data={data} filters={filters} change={change} selected={selected} select={select} announce={announce}/>
     <OperationalAlerts data={data} />
     <SupplyLedger ledger={data.ledger} explore={category => {

@@ -1,3 +1,4 @@
+import { Handoff } from './Handoff';
 import { formatCategoryQty, type Bundle } from '@blanket-run/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -60,6 +61,7 @@ function ConfirmDeliveryRow({
         </div>
       </div>
 
+      {canManage&&<Handoff scan stage="receipt" bundle={bundle}/>}
       {canManage ? (
         <form
           onSubmit={(e) => {

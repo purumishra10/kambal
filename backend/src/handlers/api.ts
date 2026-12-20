@@ -1,3 +1,4 @@
+import { registerReliefRoutes } from '../routes/relief.js';
 import type {
   APIGatewayProxyEventV2,
   APIGatewayProxyStructuredResultV2,
@@ -27,6 +28,7 @@ export function buildRouter(): Router {
     return getUser(event);
   });
 
+  registerReliefRoutes(router);
   registerLocationRoutes(router);
   registerBundleRoutes(router);
   registerRequestRoutes(router);

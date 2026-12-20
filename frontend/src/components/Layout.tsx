@@ -1,3 +1,5 @@
+import { Saathi } from './Saathi';
+import '../relief.css';
 import { CitySelector, useCity } from '../context/CityContext';
 import { ThemeToggle, useTheme } from './ThemeToggle';
 import { WinterBackground, FestiveLights } from './illustrations/Winter';
@@ -124,6 +126,7 @@ export function Layout({ topBanner, isColdNightSurge }: {
             drawer.current?.querySelector('select')?.focus();
           }}>{city} ⌄</button> : small && <span className="current-city">{city}</span>}
           {mobile && <ThemeToggle {...theme}/>}
+          {user&&<Saathi key={user.userId+city}/>}
           <NotificationBell/>
         </div>
       </div>
