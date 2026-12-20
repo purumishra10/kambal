@@ -83,7 +83,7 @@ export function Layout({ topBanner, isColdNightSurge }: {
       <Brand/>
       <button onClick={toggle} aria-label={buttonLabel} title={buttonLabel} className="rail-button">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d={mobile ? 'M5 5l14 14M19 5 5 19' : small ? 'M8 5l7 7-7 7' : 'M16 5l-7 7 7 7'}/>
+          <path d={mobile ? 'M5 5l14 14M19 5 5 19' : 'M15 5l-7 7 7 7'}/>
         </svg>
       </button>
     </div>
@@ -98,10 +98,27 @@ export function Layout({ topBanner, isColdNightSurge }: {
     </nav>
     <div className="rail-base">
       <ThemeToggle {...theme}/>
-      {small ? <button className="initial" onClick={toggle} aria-label="Expand profile controls" title={user?.name ?? 'Account'}>{user?.name.charAt(0) ?? '♙'}</button> :
-        <div className="profile"><small>{user?.role.replaceAll('_',' ').toLowerCase() ?? 'Account'}</small>
-          <DevUserSwitcher/>
-        </div>}
+      <div className="initial-slot" aria-hidden={!small}>
+        <div>
+          <button
+            className="initial"
+            tabIndex={small ? 0 : -1}
+            onClick={toggle}
+            aria-label="Expand profile controls"
+            title={user?.name ?? 'Account'}
+          >
+            {user?.name.charAt(0) ?? '♙'}
+          </button>
+        </div>
+      </div>
+      <div className="profile-slot" aria-hidden={small}>
+        <div>
+          <div className="profile">
+            <small>{user?.role.replaceAll('_',' ').toLowerCase() ?? 'Account'}</small>
+            <DevUserSwitcher/>
+          </div>
+        </div>
+      </div>
     </div>
   </>;
 
@@ -111,7 +128,9 @@ export function Layout({ topBanner, isColdNightSurge }: {
     {mobile ? <dialog ref={drawer} id="drawer" aria-label="Kambal navigation"
       onClick={e => { if (e.target === drawer.current) drawer.current.close(); }}>
       <div className="rail" onClick={e => { if ((e.target as Element).closest('a')) drawer.current?.close(); }}>{panel}</div>
-    </dialog> : <aside className="rail">{panel}</aside>}
+    </dialog> : <aside className="rail" onTransitionEnd={e => {
+      if (e.propertyName === 'width') window.dispatchEvent(new Event('resize'));
+    }}>{panel}</aside>}
     <header className={'mast relative z-30 ' + (isColdNightSurge ? 'cold' : '')}>
       <div className="top-strip">
         {mobile ? <>
