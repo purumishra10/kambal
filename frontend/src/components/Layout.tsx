@@ -60,7 +60,21 @@ export function Layout({ topBanner, isColdNightSurge }: {
   const prevStageLeft = useRef<number | null>(null);
   const location = useLocation();
   const { city } = useCity();
-  const { user, authMode, isLoading, openAuthModal } = useAuth();
+  const { user, authMode, isLoading, openAuthModal, isDemoAvailable, signInAsDemoUser } = useAuth();
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
+
+  const handleEnterDemo = async () => {
+    setDemoError(null);
+    setDemoLoading(true);
+    try {
+      await signInAsDemoUser();
+    } catch (err) {
+      setDemoError(err instanceof Error ? err.message : 'Unable to start demo session.');
+    } finally {
+      setDemoLoading(false);
+    }
+  };
   const visible = routes.filter(r => r.to !== '/command-center' || canViewCommandCenter(user?.role));
   const active = visible.find(r => r.end ? location.pathname === '/' : location.pathname.startsWith(r.to))?.label;
   const small = collapsed && !mobile;
@@ -223,20 +237,50 @@ export function Layout({ topBanner, isColdNightSurge }: {
                 <button
                   type="button"
                   onClick={() => openAuthModal('login')}
-                  className="min-h-[44px] rounded-xl bg-amber-gold hover:bg-amber-gold/90 px-5 text-sm font-bold text-midnight shadow-sm"
+                  disabled={demoLoading}
+                  className="min-h-[44px] rounded-xl bg-amber-gold hover:bg-amber-gold/90 disabled:opacity-60 px-5 text-sm font-bold text-midnight shadow-sm"
                 >
                   Log in
                 </button>
                 <button
                   type="button"
                   onClick={() => openAuthModal('signup')}
-                  className="min-h-[44px] rounded-xl border border-midnight/15 bg-ivory-paper hover:bg-frost-light px-4 text-sm font-semibold text-midnight"
+                  disabled={demoLoading}
+                  className="min-h-[44px] rounded-xl border border-midnight/15 bg-ivory-paper hover:bg-frost-light disabled:opacity-60 px-4 text-sm font-semibold text-midnight"
                 >
                   Sign up
                 </button>
+              </div>
+              {isDemoAvailable && (
+                <div className="pt-4 mt-2 border-t border-midnight/10 space-y-2.5">
+                  <p className="text-xs font-medium text-midnight-muted">
+                    Just want to explore Kambal without creating an account?
+                  </p>
+                  {demoError && (
+                    <p
+                      role="alert"
+                      className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300"
+                    >
+                      {demoError}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleEnterDemo()}
+                    disabled={demoLoading}
+                    className="w-full min-h-[44px] rounded-xl bg-pine hover:bg-pine-dark disabled:opacity-60 px-5 text-sm font-bold text-ivory shadow-sm transition"
+                  >
+                    {demoLoading ? 'Entering Demo Mode…' : 'Try Live Demo (Instant Guest Access)'}
+                  </button>
+                  <p className="text-[11px] text-midnight-muted">
+                    Full access to Delhi &amp; Hyderabad dispatch, Live Map, Command Center, and Kambal Saathi.
+                  </p>
+                </div>
+              )}
+              <div className="pt-1">
                 <Link
                   to="/impact"
-                  className="min-h-[44px] inline-flex items-center rounded-xl border border-midnight/15 bg-white px-4 text-sm font-semibold text-midnight hover:bg-frost-light"
+                  className="min-h-[40px] inline-flex items-center rounded-xl border border-midnight/15 bg-white px-4 text-xs font-semibold text-midnight hover:bg-frost-light"
                 >
                   View Public Impact Wall
                 </Link>

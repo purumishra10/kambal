@@ -6,6 +6,9 @@ import {
   completeCognitoCallbackIfPresent,
   getCognitoIdToken,
   isCognitoConfigured,
+  isDemoSession,
+  isDemoSignInConfigured,
+  signInAsDemo,
   signOutCognito,
 } from '../lib/cognitoAuth';
 
@@ -43,6 +46,9 @@ interface AuthContextValue {
   openAuthModal: (tab?: 'login' | 'signup') => void;
   closeAuthModal: () => void;
   completeDirectSignIn: () => Promise<void>;
+  isDemoAvailable: boolean;
+  isDemoUser: boolean;
+  signInAsDemoUser: () => Promise<void>;
   signIn: () => Promise<void>;
   signOut: () => void;
 }
@@ -54,9 +60,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [devUserId, setDevUserIdState] = useState<string>(() => getActiveDevUser());
   const [cognitoReady, setCognitoReady] = useState<boolean>(authMode === 'dev');
   const [hasCognitoToken, setHasCognitoToken] = useState<boolean>(false);
+  const [isDemoUser, setIsDemoUser] = useState<boolean>(() => isDemoSession());
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authModalTab, setAuthModalTab] = useState<'login' | 'signup'>('login');
   const queryClient = useQueryClient();
+  const isDemoAvailable = authMode === 'cognito' && isDemoSignInConfigured();
 
   useEffect(() => {
     if (authMode !== 'cognito') return;
@@ -69,11 +77,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const token = await getCognitoIdToken();
         if (!cancelled) {
           setHasCognitoToken(Boolean(token));
+          setIsDemoUser(Boolean(token) && isDemoSession());
           setCognitoReady(true);
         }
       } catch {
         if (!cancelled) {
           setHasCognitoToken(false);
+          setIsDemoUser(false);
           setCognitoReady(true);
         }
       }
@@ -108,8 +118,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const completeDirectSignIn = async () => {
     setBearerTokenGetter(getCognitoIdToken);
     setHasCognitoToken(true);
+    setIsDemoUser(isDemoSession());
     setCognitoReady(true);
     await queryClient.invalidateQueries();
+  };
+
+  const signInAsDemoUser = async () => {
+    await signInAsDemo();
+    await completeDirectSignIn();
   };
 
   const signIn = async () => {
@@ -121,6 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = () => {
     if (authMode === 'cognito') {
       setHasCognitoToken(false);
+      setIsDemoUser(false);
       void queryClient.clear();
       signOutCognito();
     }
@@ -160,6 +177,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         openAuthModal,
         closeAuthModal,
         completeDirectSignIn,
+        isDemoAvailable,
+        isDemoUser,
+        signInAsDemoUser,
         signIn,
         signOut,
       }}

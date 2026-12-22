@@ -9,8 +9,16 @@ import {
 import { SnowflakeIcon } from './illustrations/WinterIcons';
 
 export function CognitoAuthModal() {
-  const { authMode, authModalOpen, authModalTab, openAuthModal, closeAuthModal, completeDirectSignIn } =
-    useAuth();
+  const {
+    authMode,
+    authModalOpen,
+    authModalTab,
+    openAuthModal,
+    closeAuthModal,
+    completeDirectSignIn,
+    isDemoAvailable,
+    signInAsDemoUser,
+  } = useAuth();
 
   const [tab, setTab] = useState<'login' | 'signup'>(authModalTab);
   const [name, setName] = useState('');
@@ -153,6 +161,21 @@ export function CognitoAuthModal() {
       setNotice(`A fresh verification code was sent to ${email.trim().toLowerCase()}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not resend code.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDemoAccess = async () => {
+    setError(null);
+    setNotice(null);
+    setSubmitting(true);
+    try {
+      await signInAsDemoUser();
+      setPassword('');
+      closeAuthModal();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to start demo session.');
     } finally {
       setSubmitting(false);
     }
@@ -411,6 +434,20 @@ export function CognitoAuthModal() {
                 {submitting ? 'Creating account…' : 'Sign up as Volunteer'}
               </button>
             </form>
+          )}
+
+          {!awaitingCode && isDemoAvailable && (
+            <div className="mt-5 pt-4 border-t border-midnight/10 space-y-2 text-center">
+              <p className="text-xs text-midnight-muted">Just want to try the app?</p>
+              <button
+                type="button"
+                onClick={() => void handleDemoAccess()}
+                disabled={submitting}
+                className="w-full min-h-[44px] rounded-xl bg-pine hover:bg-pine-dark disabled:opacity-60 font-bold text-sm text-ivory shadow-sm transition"
+              >
+                {submitting ? 'Entering Demo Mode…' : 'Continue in Demo Mode'}
+              </button>
+            </div>
           )}
         </div>
       </div>

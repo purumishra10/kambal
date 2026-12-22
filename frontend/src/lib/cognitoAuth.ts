@@ -12,22 +12,34 @@ interface StoredCognitoTokens {
   accessToken: string;
   refreshToken?: string;
   expiresAt: number;
+  isDemo?: boolean;
 }
 
 function getCognitoConfig() {
   const domain = (import.meta.env.VITE_COGNITO_DOMAIN || '').replace(/\/$/, '');
   const clientId = import.meta.env.VITE_COGNITO_CLIENT_ID || '';
   const userPoolId = import.meta.env.VITE_COGNITO_USER_POOL_ID || '';
+  const demoEmail = (import.meta.env.VITE_DEMO_EMAIL || '').trim();
+  const demoPassword = import.meta.env.VITE_DEMO_PASSWORD || '';
   const region = userPoolId.includes('_') ? userPoolId.split('_')[0]! : 'ap-southeast-2';
   const idpEndpoint = `https://cognito-idp.${region}.amazonaws.com/`;
   const redirectUri =
     typeof window !== 'undefined' ? `${window.location.origin}/` : 'http://localhost:5173/';
-  return { domain, clientId, userPoolId, region, idpEndpoint, redirectUri };
+  return { domain, clientId, userPoolId, demoEmail, demoPassword, region, idpEndpoint, redirectUri };
 }
 
 export function isCognitoConfigured(): boolean {
   const { clientId } = getCognitoConfig();
   return Boolean(clientId);
+}
+
+export function isDemoSignInConfigured(): boolean {
+  const { clientId, demoEmail, demoPassword } = getCognitoConfig();
+  return Boolean(clientId && demoEmail && demoPassword);
+}
+
+export function isDemoSession(): boolean {
+  return Boolean(readStoredTokens()?.isDemo);
 }
 
 interface CognitoErrorPayload {
@@ -181,6 +193,7 @@ export async function getCognitoIdToken(): Promise<string | null> {
       accessToken: auth.AccessToken,
       refreshToken: stored.refreshToken,
       expiresAt: Date.now() + (auth.ExpiresIn ?? 3600) * 1000,
+      isDemo: stored.isDemo,
     };
     saveStoredTokens(refreshed);
     return refreshed.idToken;
@@ -190,7 +203,11 @@ export async function getCognitoIdToken(): Promise<string | null> {
   }
 }
 
-export async function signInWithPassword(email: string, password: string): Promise<void> {
+export async function signInWithPassword(
+  email: string,
+  password: string,
+  opts?: { isDemo?: boolean },
+): Promise<void> {
   const { clientId } = getCognitoConfig();
   if (!clientId) {
     throw new Error('Cognito client ID is not configured.');
@@ -227,7 +244,16 @@ export async function signInWithPassword(email: string, password: string): Promi
     accessToken: auth.AccessToken,
     refreshToken: auth.RefreshToken,
     expiresAt: Date.now() + (auth.ExpiresIn ?? 3600) * 1000,
+    isDemo: opts?.isDemo,
   });
+}
+
+export async function signInAsDemo(): Promise<void> {
+  const { demoEmail, demoPassword } = getCognitoConfig();
+  if (!demoEmail || !demoPassword) {
+    throw new Error('Demo access is not configured for this environment.');
+  }
+  await signInWithPassword(demoEmail, demoPassword, { isDemo: true });
 }
 
 export async function signUpWithEmail(
@@ -305,7 +331,8 @@ export function signOutCognito(): void {
   window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   window.sessionStorage.removeItem(VERIFIER_STORAGE_KEY);
 
-  if (stored?.accessToken) {
+  // Skip GlobalSignOut for the shared demo guest account so concurrent demo visitors stay signed in.
+  if (stored?.accessToken && !stored.isDemo) {
     void callCognitoIdp('GlobalSignOut', { AccessToken: stored.accessToken }).catch(() => {});
   }
 }
